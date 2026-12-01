@@ -56,9 +56,11 @@ static int ab_nega(
 
 	ASSERT(pv);
 
-	if (GLOBAL.HALT)
-		return alpha;
-	
+	// check for halt command
+	if (GLOBAL.HALT) return alpha;
+
+	GLOBAL.STATS.nodes++;
+
 	int legal_move_found = 0;
 	const Move* best_move = NULL;
 
@@ -95,9 +97,7 @@ static int ab_nega(
 				case CUT_NODE: 
 					pv->moves[0] = ttmove;
 					pv->num_moves = 1;
-					if (score >= beta) {
-						return score; 
-					}
+					if (score >= beta) return score; 
 					alpha = score;
 					// cut node best move will be first in list
 					best_move = move_list;
@@ -110,9 +110,7 @@ static int ab_nega(
 					break;
 
 				case ALL_NODE: 
-					if (score <= alpha) {
-						return alpha; 
-					}
+					if (score <= alpha) return alpha; 
 					break;
 			}
 		}
@@ -185,32 +183,10 @@ static int ab_nega(
 	return alpha;
 }
 
-/*
-// launch an alpha beta search of position to supplied depth
-static Search_Result ab_search(
-		const Position* position, 
-		int depth, 
-		int alpha, 
-		int beta) {
-
-	ASSERT(position);
-	ASSERT(depth);
-
-	PV_Line pvline = {0};
-	Search_Result sr = {0};
-	History hist = {0};
-
-	sr.eval = ab_nega(position, depth, alpha, beta, &pvline, &hist);
-
-	sr.pv = pvline;
-	return sr;
-}
-*/
-
 // launch an iteratively deepening alpha beta search of position to depth
 void iterative_ab_search(void) {
 	GLOBAL.SEARCHING = 1;
-	GLOBAL.sr = (Search_Result){0};
+	GLOBAL.STATS = (Search_Stats){0};
 
 	const int ASP_WIN = 20;
 	int alpha = -INF;
@@ -219,75 +195,32 @@ void iterative_ab_search(void) {
 
 	while (!GLOBAL.HALT) {
 		PV_Line pvline = {0};
-		Search_Result sr = {0};
 		History hist = {0};
 
-		sr.eval = ab_nega(&GLOBAL.pos, d, alpha, beta, &pvline, &hist);
-		sr.pv = pvline;
+		int score = ab_nega(&GLOBAL.pos, d, alpha, beta, &pvline, &hist);
 
 		// checkmate!
-		if (sr.eval == INF || sr.eval == -INF)
+		if (score == INF || score == -INF) {
+			GLOBAL.STATS.score = score;
+			GLOBAL.STATS.pv = pvline;
 			return;
+		}
 
 		// adjust asp window
-		if (sr.eval <= alpha) {
+		if (score <= alpha) {
 			alpha -= ASP_WIN;
-		} else if (sr.eval >= beta) {
+		} else if (score >= beta) {
 			beta += ASP_WIN;
 		} else {
-			alpha = sr.eval - ASP_WIN;
-			beta = sr.eval + ASP_WIN;
-			d++;
 			// store search result
-			GLOBAL.sr = sr;
+			GLOBAL.STATS.score = score;
+			GLOBAL.STATS.pv = pvline;
+			GLOBAL.STATS.depth = d;
+			// go to next depth
+			alpha = score - ASP_WIN;
+			beta = score + ASP_WIN;
+			d++;
 		}
 	}
 	GLOBAL.SEARCHING = 0;
 }
-
-/*
-// launch an iteratively deepening alpha beta search of position to depth
-Search_Result iterative_ab_search(const Position* position, int depth) {
-	ASSERT(position);
-	ASSERT(depth);
-
-	Search_Result sr = {0};
-	const int ASP_WIN = 20;
-
-	int base = 0;
-	int alpha_win = -ASP_WIN;
-	int beta_win = ASP_WIN;
-
-	sr = ab_search(position, 1, -INF, INF);
-
-	// return checkmate
-	if (sr.eval == INF || sr.eval == -INF)
-		return sr;
-
-	// set asp window
-	base = sr.eval;
-
-	for (int d = 1; d < depth;){
-		sr = ab_search(position, d + 1, base + alpha_win, base + beta_win);
-
-		// return checkmate
-		if (sr.eval == INF || sr.eval == -INF)
-			return sr;
-
-		// adjust asp window
-		if (sr.eval <= base + alpha_win) {
-			alpha_win *= 2;
-		} else if (sr.eval >= base + beta_win) {
-			beta_win *= 2;
-		} else {
-			base = sr.eval;
-			alpha_win = -ASP_WIN;
-			beta_win = ASP_WIN;
-			d++;
-		}
-	}
-	return sr;
-}
-*/
-
-

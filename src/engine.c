@@ -96,21 +96,23 @@ typedef struct {
 	Move best_move;                // best move in position, 0 if none
 } TT_Entry;
 
-// search result info
+// principle variation
 #define MAX_PV_LINE 50
 typedef struct {
 	int num_moves;
 	Move moves[MAX_PV_LINE];
 } PV_Line;
 
-typedef struct {
-	int eval;
-	PV_Line pv;
-} Search_Result;
-
 /*======================================================================
  * Global Engine State
  *======================================================================*/
+typedef struct {
+	atomic_int score;              // search score in centipawns
+	atomic_ullong nodes;           // nodes searched
+	atomic_int depth;              // current search depth
+	PV_Line pv;                    // principle variation
+} Search_Stats;
+
 struct FSquid {
 	Position pos;                  // current position
 	TT_Entry* tt;                  // transposition table
@@ -118,7 +120,7 @@ struct FSquid {
 	Hash tt_key;                   // usage: hash & key = table index
 	atomic_char HALT;              // flag to halt search
 	atomic_char SEARCHING;         // flag indicating search is running
-	Search_Result sr;              // result from most recent search
+	Search_Stats STATS;            // stats from current or last search
 } GLOBAL;
 
 /*======================================================================
@@ -152,7 +154,7 @@ int init_engine(void) {
 	// init transposition table
 	ASSERT(!GLOBAL.tt);
 	GLOBAL.tt = NULL;
-	init_tt(500000000);
+	init_tt(10000000);
 
 	return 0;
 }
@@ -310,16 +312,29 @@ int load_position(const char* fen) {
 int search_async(void) {
 	GLOBAL.HALT = 0;
 	thrd_t search_thrd;
-	int o = thrd_create(&search_thrd, (thrd_start_t)iterative_ab_search, NULL);
+	int o = thrd_create(
+			&search_thrd, 
+			(thrd_start_t)iterative_ab_search, 
+			NULL);
 	if (o != thrd_success) return 1;
 	thrd_detach(search_thrd);
 	return 0;
 }
 
-void stop_search(AlgMove move) {
+void stop_search(void) {
 	GLOBAL.HALT = 1;
 	// wait for search to stop
 	while (GLOBAL.SEARCHING);
-	printf("eval:%i\n", GLOBAL.sr.eval);
-	print_moves(GLOBAL.sr.pv.moves, GLOBAL.sr.pv.num_moves);
+	// TODO debugging
+	printf("eval:%i\n", GLOBAL.STATS.score);
+	print_moves(GLOBAL.STATS.pv.moves, GLOBAL.STATS.pv.num_moves);
+}
+
+Search_Info query_info() {
+	Search_Info si = {0};
+	si.depth = GLOBAL.STATS.depth;
+	si.nodes = GLOBAL.STATS.nodes;
+	si.score = GLOBAL.STATS.score;
+	// TODO pv stuff
+	return si;
 }
