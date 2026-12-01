@@ -21,7 +21,7 @@ if "%~1"=="-p" (
 )
 
 REM set flags
-set CFLAGS=/nologo /W4 /GL /DWINDOWS
+set CFLAGS=/nologo /W4 /GL /DWINDOWS /std:c17 /experimental:c11atomics
 
 if "%RELEASE%"=="1" (
     set CFLAGS=%CFLAGS% /O2 /DNDEBUG
