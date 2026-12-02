@@ -20,7 +20,7 @@ typedef struct {
 	int depth;                     // search depth in plies
 	unsigned long long nodes;      // total nodes searched
 	int score;                     // centipawn score engine perspective
-	AlgMove pv[99];                // current best variation
+	AlgMove pv[50];                // current best variation
 	int pvc;	               // number of moves in best variation
 } Search_Info;
 

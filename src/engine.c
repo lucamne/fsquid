@@ -111,6 +111,7 @@ typedef struct {
 	atomic_ullong nodes;           // nodes searched
 	atomic_int depth;              // current search depth
 	PV_Line pv;                    // principle variation
+	mtx_t pv_mut;                  // pv mutex
 } Search_Stats;
 
 struct FSquid {
@@ -151,10 +152,14 @@ int init_engine(void) {
 
 	GLOBAL = (struct FSquid){0};
 
+	// init mutexes
+	int o = mtx_init(&GLOBAL.STATS.pv_mut, mtx_plain);
+	if (o != thrd_success) return 1;
+
 	// init transposition table
 	ASSERT(!GLOBAL.tt);
 	GLOBAL.tt = NULL;
-	init_tt(10000000);
+	init_tt(12000000);
 
 	return 0;
 }
@@ -325,9 +330,48 @@ void stop_search(void) {
 	GLOBAL.HALT = 1;
 	// wait for search to stop
 	while (GLOBAL.SEARCHING);
-	// TODO debugging
-	printf("eval:%i\n", GLOBAL.STATS.score);
-	print_moves(GLOBAL.STATS.pv.moves, GLOBAL.STATS.pv.num_moves);
+}
+
+// query info helper to convert Move to AlgMove
+static void store_algmove(AlgMove am, Move m) {
+	int src = (int)get_move_src(m);
+	int dest = (int)get_move_dest(m);
+	ASSERT(is_valid_square(src));
+	ASSERT(is_valid_square(dest));
+
+	am[0] = (char)sq_to_file(src) + 'a';
+	am[1] = (char)sq_to_rank(src) + '1';
+	am[2] = (char)sq_to_file(dest) + 'a';
+	am[3] = (char)sq_to_rank(dest) + '1';
+	
+	if (get_move_is_promo(m)) {
+		char c;
+		switch(get_move_promo_pt(m)) {
+			case WQ:
+			case BQ:
+				c = 'q';
+				break;
+			case WR:
+			case BR:
+				c = 'r';
+				break;
+			case WB:
+			case BB:
+				c = 'b';
+				break;
+			case WN:
+			case BN:
+				c = 'n';
+				break;
+			default:
+				ASSERT(0);
+				c = ' ';
+		}
+		am[4] = c;
+		am[5] = '\0';
+	} else {
+		am[4] = '\0';
+	}
 }
 
 Search_Info query_info() {
@@ -335,6 +379,13 @@ Search_Info query_info() {
 	si.depth = GLOBAL.STATS.depth;
 	si.nodes = GLOBAL.STATS.nodes;
 	si.score = GLOBAL.STATS.score;
-	// TODO pv stuff
+
+	mtx_lock(&GLOBAL.STATS.pv_mut);
+	for (int i = 0; i < GLOBAL.STATS.pv.num_moves; i++) {
+		store_algmove(si.pv[i], GLOBAL.STATS.pv.moves[i]);
+	}
+	si.pvc = GLOBAL.STATS.pv.num_moves;
+	mtx_unlock(&GLOBAL.STATS.pv_mut);
+
 	return si;
 }

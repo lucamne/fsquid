@@ -186,12 +186,14 @@ static int ab_nega(
 // launch an iteratively deepening alpha beta search of position to depth
 void iterative_ab_search(void) {
 	GLOBAL.SEARCHING = 1;
-	GLOBAL.STATS = (Search_Stats){0};
-
-	const int ASP_WIN = 20;
+	const int ASP_WIN = 40;
 	int alpha = -INF;
 	int beta = INF;
 	int d = 1;
+
+	GLOBAL.STATS.score = 0;
+	GLOBAL.STATS.nodes = 0;
+	GLOBAL.STATS.depth = d;
 
 	while (!GLOBAL.HALT) {
 		PV_Line pvline = {0};
@@ -202,8 +204,10 @@ void iterative_ab_search(void) {
 		// checkmate!
 		if (score == INF || score == -INF) {
 			GLOBAL.STATS.score = score;
+			mtx_lock(&GLOBAL.STATS.pv_mut);
 			GLOBAL.STATS.pv = pvline;
-			return;
+			mtx_unlock(&GLOBAL.STATS.pv_mut);
+			break;
 		}
 
 		// adjust asp window
@@ -212,14 +216,15 @@ void iterative_ab_search(void) {
 		} else if (score >= beta) {
 			beta += ASP_WIN;
 		} else {
-			// store search result
-			GLOBAL.STATS.score = score;
-			GLOBAL.STATS.pv = pvline;
-			GLOBAL.STATS.depth = d;
 			// go to next depth
 			alpha = score - ASP_WIN;
 			beta = score + ASP_WIN;
-			d++;
+
+			GLOBAL.STATS.depth = ++d;
+			GLOBAL.STATS.score = score;
+			mtx_lock(&GLOBAL.STATS.pv_mut);
+			GLOBAL.STATS.pv = pvline;
+			mtx_unlock(&GLOBAL.STATS.pv_mut);
 		}
 	}
 	GLOBAL.SEARCHING = 0;
