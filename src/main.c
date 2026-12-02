@@ -9,6 +9,12 @@
 int main(int argc, char** argv) {
 	init_engine();
 
+	load_position(STARTING_FEN);
+	clock_t p1 = clock();
+	unsigned long long nodes = perft(6);
+	int ptime = (int)((double)(clock() - p1) / (double)CLOCKS_PER_SEC);
+	printf("perft: %llu\nnps:%d\n", nodes, (int)(nodes / ptime));
+
 	while (1) {
 		char fen[500];
 		gets(fen);

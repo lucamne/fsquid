@@ -116,6 +116,7 @@ typedef struct {
 
 struct FSquid {
 	Position pos;                  // current position
+	mtx_t pos_mut;                 // position mutex
 	TT_Entry* tt;                  // transposition table
 	int tt_size;                   // transposition table size
 	Hash tt_key;                   // usage: hash & key = table index
@@ -123,6 +124,43 @@ struct FSquid {
 	atomic_char SEARCHING;         // flag indicating search is running
 	Search_Stats STATS;            // stats from current or last search
 } GLOBAL;
+
+/*======================================================================
+ * Mutexes
+ *
+ * functions to handle mutexes for global memory
+ *======================================================================*/
+// initialize global state mutexes
+// return 1 on error, return 0 on success
+static int init_mut(void) {
+	int o = mtx_init(&GLOBAL.STATS.pv_mut, mtx_plain) == thrd_error;
+	o |= mtx_init(&GLOBAL.pos_mut, mtx_plain) == thrd_error;
+	return o;
+}
+
+// block thread while waiting to lock GLOBAL.pos
+// return 1 on error, return 0 on success
+static int lock_position(void) { 
+	return mtx_lock(&GLOBAL.pos_mut) == thrd_error;
+}
+
+// unlock GLOBAL.pos
+// return 1 on error, return 0 on success
+static int unlock_position(void) {
+	return mtx_unlock(&GLOBAL.pos_mut) == thrd_error;
+}
+
+// block thread while waiting to lock GLOBAL.STATS.pv
+// return 1 on error, return 0 on success
+static int lock_pv(void) { 
+	return mtx_lock(&GLOBAL.STATS.pv_mut) == thrd_error;
+}
+
+// unlock GLOBAL.STATS.pv
+// return 1 on error, return 0 on success
+static int unlock_pv(void) {
+	return mtx_unlock(&GLOBAL.STATS.pv_mut) == thrd_error;
+}
 
 /*======================================================================
  * Direct Includes
@@ -153,8 +191,7 @@ int init_engine(void) {
 	GLOBAL = (struct FSquid){0};
 
 	// init mutexes
-	int o = mtx_init(&GLOBAL.STATS.pv_mut, mtx_plain);
-	if (o != thrd_success) return 1;
+	if (init_mut()) return 1;
 
 	// init transposition table
 	ASSERT(!GLOBAL.tt);
@@ -165,157 +202,48 @@ int init_engine(void) {
 }
 
 int load_position(const char* fen) {
-	ASSERT(fen);
-
-	Position* position = &GLOBAL.pos;
-	*position = (Position){0};
-
-	int string_pos = -1;
-	int rank = 7;
-	int file = 0;
-	// loop through fen
-	while (1) {
-		char c = fen[++string_pos];
-
-		// rank complete
-		if (file >= 8) {
-			if (rank > 0 && c != '/') return 1;
-			if (rank == 0) break;
-
-			file = 0;
-			rank--;
-			c = fen[++string_pos];
-		}
-
-		// select piece type
-		Piece_Type pt;
-		switch (c) {
-			case 'r': pt = BR; break;
-			case 'n': pt = BN; break;
-			case 'b': pt = BB; break;
-			case 'q': pt = BQ; break;
-			case 'k': pt = BK; break;
-			case 'p': pt = BP; break;
-			case 'P': pt = WP; break;
-			case 'R': pt = WR; break;
-			case 'N': pt = WN; break;
-			case 'B': pt = WB; break;
-			case 'Q': pt = WQ; break;
-			case 'K': pt = WK; break;
-			default:
-				  if (c < '1' || c > '8') return 1;
-				  // handle empty squares
-				  file += c - '0';
-				  continue;
-		}
-		// update eval, bitboard, hash
-		int sq = rf_to_sq(rank, file);
-		update_psq_add(position, pt, sq);
-		set_piece(position, pt, sq);
-		hash_piece(position, pt, sq);
-		file++;
-	}
-
-	// set side to move
-	char c = fen[++string_pos];
-	switch (c) {
-		case 'w': 
-			position->side_to_move = WHITE; 
-			break;
-		case 'b': 
-			position->side_to_move = BLACK; 
-			break;
-		default:  
-			return 1;
-	}
-
-	// set castle rights, expect to be zeroed initially
-	string_pos++;
-	c = fen[++string_pos];
-	while (c != ' ') {
-		switch (c) {
-			case 'K': set_wk_castle(position); break;
-			case 'Q': set_wq_castle(position); break;
-			case 'k': set_bk_castle(position); break;
-			case 'q': set_bq_castle(position); break;
-			case '-': break;
-			default: return 1;
-		}
-		c = fen[++string_pos];
-	}
-
-	// set ep square
-	c = fen[++string_pos];
-	if (c >= 'a' && c <= 'h') {
-		file = c - 'a';
-		c = fen[++string_pos];
-		// error if rank is not 1-8
-		if (c < '1' || c > '8') return 1;
-		rank = c - '1';
-		set_ep_active(position);
-		set_ep_square(position, rf_to_sq(rank, file));
-	} else if (c == '-') {
-		clear_ep_active(position);
-	} else {
+	Position p = {0};
+	if (load_position_from_fen(&p, fen))
 		return 1;
-	}
 
-	// get halfmove clock
-	string_pos+=2;
-	int num_len = 0;
-	c = fen[string_pos];
-	if (c < '0' || c > '9') return 1;
-	// find length of halfmove ascii number
-	while (c >= '0' && c <= '9') c = fen[string_pos + ++num_len];
+	lock_position();
+	GLOBAL.pos = p;
+	unlock_position();
 
-	int halfmove_sum = 0;
-	for (;num_len > 0; num_len--) {
-		int mult = 1;
-		for(int i = 0; i < num_len - 1; i++) mult *= 10;
-		halfmove_sum += mult * (fen[string_pos++] - '0');
-	}
-	set_halfmoves(position, halfmove_sum);
-
-	// get fullmove clock
-	if (c != ' ') return 1;
-	string_pos++;
-
-	num_len = 0;
-	c = fen[string_pos];
-	if (c < '0' || c > '9') return 1;
-	// find length of halfmove ascii number
-	while (c >= '0' && c <= '9') c = fen[string_pos + ++num_len];
-
-	int fullmove_sum = 0;
-	for (;num_len > 0; num_len--) {
-		int mult = 1;
-		for(int i = 0; i < num_len - 1; i++) mult *= 10;
-		fullmove_sum += mult * (fen[string_pos++] - '0');
-	}
-	position->fullmoves = fullmove_sum;
-
-	// init color_boards
-	Bitboard white_pieces = 0u;
-	Bitboard black_pieces = 0u;
-	Piece_Type pt;
-	for (pt = WP; pt < BP; pt++) {
-		white_pieces |= position->piece_boards[pt];
-	}
-	for (pt = BP; pt <= BK; pt++) {
-		black_pieces |= position->piece_boards[pt];
-	}
-
-	// init extra bitboards
-	position->color_boards[WHITE] = white_pieces;
-	position->color_boards[BLACK] = black_pieces;
-	position->occupied_board = white_pieces | black_pieces;
-
-	hash_state(position);
 	return 0;
 }
 
+static unsigned long long rcrsv_perft(Position* position, int depth) {
+	if (!depth) return 1;
+	Move move_list[MOVE_LIST_SIZE];
+	int move_count = gen_pseudo_moves(move_list, position);
+
+	unsigned long long node_count = 0;
+	for (int i = 0; i < move_count; i++) {
+		Position temp_pos = *position;
+		if (make_move(&temp_pos, move_list[i]))
+			continue;
+		if (depth == 1)
+			node_count++;
+		else
+			node_count += rcrsv_perft(&temp_pos, depth - 1);
+		// unmake_move(position, move_list[i]);
+	}
+	return node_count;
+}
+
+unsigned long long perft(int depth) {
+	lock_position();
+	Position pos = GLOBAL.pos;
+	unlock_position();
+	return rcrsv_perft(&pos, depth);
+}
+
 int search_async(void) {
+	if (GLOBAL.SEARCHING) return 1;
 	GLOBAL.HALT = 0;
+
+	// start thread
 	thrd_t search_thrd;
 	int o = thrd_create(
 			&search_thrd, 
@@ -323,6 +251,8 @@ int search_async(void) {
 			NULL);
 	if (o != thrd_success) return 1;
 	thrd_detach(search_thrd);
+
+	GLOBAL.SEARCHING = 1;
 	return 0;
 }
 
@@ -332,60 +262,18 @@ void stop_search(void) {
 	while (GLOBAL.SEARCHING);
 }
 
-// query info helper to convert Move to AlgMove
-static void store_algmove(AlgMove am, Move m) {
-	int src = (int)get_move_src(m);
-	int dest = (int)get_move_dest(m);
-	ASSERT(is_valid_square(src));
-	ASSERT(is_valid_square(dest));
-
-	am[0] = (char)sq_to_file(src) + 'a';
-	am[1] = (char)sq_to_rank(src) + '1';
-	am[2] = (char)sq_to_file(dest) + 'a';
-	am[3] = (char)sq_to_rank(dest) + '1';
-	
-	if (get_move_is_promo(m)) {
-		char c;
-		switch(get_move_promo_pt(m)) {
-			case WQ:
-			case BQ:
-				c = 'q';
-				break;
-			case WR:
-			case BR:
-				c = 'r';
-				break;
-			case WB:
-			case BB:
-				c = 'b';
-				break;
-			case WN:
-			case BN:
-				c = 'n';
-				break;
-			default:
-				ASSERT(0);
-				c = ' ';
-		}
-		am[4] = c;
-		am[5] = '\0';
-	} else {
-		am[4] = '\0';
-	}
-}
-
 Search_Info query_info() {
 	Search_Info si = {0};
 	si.depth = GLOBAL.STATS.depth;
 	si.nodes = GLOBAL.STATS.nodes;
 	si.score = GLOBAL.STATS.score;
 
-	mtx_lock(&GLOBAL.STATS.pv_mut);
+	lock_pv();
 	for (int i = 0; i < GLOBAL.STATS.pv.num_moves; i++) {
-		store_algmove(si.pv[i], GLOBAL.STATS.pv.moves[i]);
+		move_to_amove(si.pv[i], GLOBAL.STATS.pv.moves[i]);
 	}
 	si.pvc = GLOBAL.STATS.pv.num_moves;
-	mtx_unlock(&GLOBAL.STATS.pv_mut);
+	unlock_pv();
 
 	return si;
 }

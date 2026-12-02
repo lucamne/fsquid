@@ -2022,4 +2022,44 @@ make_move_update_bitboards(position, move);
 }
 */
 
+// convert Move to AMove (defined in "engine.h" for external use)
+static void move_to_amove(AMove am, Move m) {
+	int src = (int)get_move_src(m);
+	int dest = (int)get_move_dest(m);
+	ASSERT(is_valid_square(src));
+	ASSERT(is_valid_square(dest));
 
+	am[0] = (char)sq_to_file(src) + 'a';
+	am[1] = (char)sq_to_rank(src) + '1';
+	am[2] = (char)sq_to_file(dest) + 'a';
+	am[3] = (char)sq_to_rank(dest) + '1';
+	
+	if (get_move_is_promo(m)) {
+		char c;
+		switch(get_move_promo_pt(m)) {
+			case WQ:
+			case BQ:
+				c = 'q';
+				break;
+			case WR:
+			case BR:
+				c = 'r';
+				break;
+			case WB:
+			case BB:
+				c = 'b';
+				break;
+			case WN:
+			case BN:
+				c = 'n';
+				break;
+			default:
+				ASSERT(0);
+				c = ' ';
+		}
+		am[4] = c;
+		am[5] = '\0';
+	} else {
+		am[4] = '\0';
+	}
+}
