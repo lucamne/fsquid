@@ -34,9 +34,9 @@ int load_position(const char* fen);
 // load a position from a null terminated fenstring
 // return 0 on success, 1 on failure
 
-unsigned long long perft(int depth);
+long long perft(int depth);
 // walk all legal nodes starting from loaded position
-// return total nodes traversed
+// return total nodes traversed, return -1 on failure
 
 int search_async(void);
 // start searching on loaded position
@@ -46,6 +46,7 @@ void stop_search(void);
 // stop async search
 
 Search_Info query_info(void);
+// thread safe
 // get info about running search
 // stats are zeroed during initialization and when search starts
 

@@ -117,6 +117,7 @@ typedef struct {
 struct FSquid {
 	Position pos;                  // current position
 	mtx_t pos_mut;                 // position mutex
+	char pos_loaded;               // is a position loaded
 	TT_Entry* tt;                  // transposition table
 	int tt_size;                   // transposition table size
 	Hash tt_key;                   // usage: hash & key = table index
@@ -130,6 +131,7 @@ struct FSquid {
  *
  * functions to handle mutexes for global memory
  *======================================================================*/
+
 // initialize global state mutexes
 // return 1 on error, return 0 on success
 static int init_mut(void) {
@@ -177,7 +179,7 @@ static int unlock_pv(void) {
 #include "tt.c"                        // transposition table helpers
 #include "move.c"                      // move generation and move making
 #include "search.c"                    // search game tree for best move
-#include "print.c"
+#include "bench.c"                     // benchmarking tools
 
 /*======================================================================
  * Engine Calls
@@ -203,36 +205,18 @@ int init_engine(void) {
 
 int load_position(const char* fen) {
 	Position p = {0};
-	if (load_position_from_fen(&p, fen))
-		return 1;
+	if (load_position_from_fen(&p, fen)) return 1;
 
 	lock_position();
 	GLOBAL.pos = p;
 	unlock_position();
 
+	GLOBAL.pos_loaded = 1;
 	return 0;
 }
 
-static unsigned long long rcrsv_perft(Position* position, int depth) {
-	if (!depth) return 1;
-	Move move_list[MOVE_LIST_SIZE];
-	int move_count = gen_pseudo_moves(move_list, position);
-
-	unsigned long long node_count = 0;
-	for (int i = 0; i < move_count; i++) {
-		Position temp_pos = *position;
-		if (make_move(&temp_pos, move_list[i]))
-			continue;
-		if (depth == 1)
-			node_count++;
-		else
-			node_count += rcrsv_perft(&temp_pos, depth - 1);
-		// unmake_move(position, move_list[i]);
-	}
-	return node_count;
-}
-
-unsigned long long perft(int depth) {
+long long perft(int depth) {
+	if (!GLOBAL.pos_loaded) return -1;
 	lock_position();
 	Position pos = GLOBAL.pos;
 	unlock_position();
@@ -240,7 +224,7 @@ unsigned long long perft(int depth) {
 }
 
 int search_async(void) {
-	if (GLOBAL.SEARCHING) return 1;
+	if (GLOBAL.SEARCHING || !GLOBAL.pos_loaded) return 1;
 	GLOBAL.HALT = 0;
 
 	// start thread
