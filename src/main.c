@@ -5,7 +5,7 @@
 
 #define STARTING_FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
-#define NUM_PERFT_POSITIONS 6
+#define NUM_TEST_POSITIONS 6
 #define PRFT1_F "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 #define PRFT1_D 6
 #define PRFT1_R 119060324
@@ -25,13 +25,10 @@
 #define PRFT6_D 5
 #define PRFT6_R 164075551
 
-
-// benchmark move generation and search speed
-static void benchmark(void) {
-
-	printf("\n>Running Benchmark...\n");
-
-	const char* perft_f[NUM_PERFT_POSITIONS] = {
+// benchmark search speed
+// pass 1 for verbose output, 0 for minimal
+static void search_test(int v) {
+	const char* pos_f[NUM_TEST_POSITIONS] = {
 		PRFT1_F,
 		PRFT2_F,
 		PRFT3_F,
@@ -39,7 +36,46 @@ static void benchmark(void) {
 		PRFT5_F,
 		PRFT6_F,
 	};
-	int perft_d[NUM_PERFT_POSITIONS] = {
+
+	printf(">Search Benchmark\n");
+
+	long long total_nodes = 0;
+	double search_time = 10.0;
+	for (int i = 0; i < NUM_TEST_POSITIONS; i++) {
+		load_position(pos_f[i]);
+			printf("--Position %i--\n", i);
+		if (v)
+			printf("fen %s\n", pos_f[i]);
+
+		clock_t t1 = clock();
+		search_async();
+		while (((double)(clock() - t1) / (double)CLOCKS_PER_SEC) < search_time);
+		stop_search();
+
+		double secs = (double)(clock() - t1) / (double)CLOCKS_PER_SEC;
+		Search_Info si = query_info();
+		total_nodes += si.nodes;
+		if (v) {
+			printf("nodes %llu\n", si.nodes);
+			printf("nps %i\n", (int)((double)si.nodes / secs) );
+		}
+	}
+	printf("total nodes %lli\n", total_nodes);
+	printf("nps %i\n", (int)((double)total_nodes / (search_time * NUM_TEST_POSITIONS)));
+}
+
+// benchmark move generation 
+// pass 1 for verbose output, 0 for minimal
+static void perft_test(int v) {
+	const char* perft_f[NUM_TEST_POSITIONS] = {
+		PRFT1_F,
+		PRFT2_F,
+		PRFT3_F,
+		PRFT4_F,
+		PRFT5_F,
+		PRFT6_F,
+	};
+	int perft_d[NUM_TEST_POSITIONS] = {
 		PRFT1_D,
 		PRFT2_D,
 		PRFT3_D,
@@ -47,7 +83,7 @@ static void benchmark(void) {
 		PRFT5_D,
 		PRFT6_D,
 	};
-	long long perft_r[NUM_PERFT_POSITIONS] = {
+	long long perft_r[NUM_TEST_POSITIONS] = {
 		PRFT1_R,
 		PRFT2_R,
 		PRFT3_R,
@@ -60,8 +96,8 @@ static void benchmark(void) {
 
 	double total_secs = 0;
 	long long total_nodes = 0;
-	for (int i = 0; i < NUM_PERFT_POSITIONS; i++) {
-		printf("\n--Position %i--\n", i);
+	for (int i = 0; i < NUM_TEST_POSITIONS; i++) {
+		printf("--Position %i--\n", i);
 		load_position(perft_f[i]);
 
 		clock_t t1 = clock();
@@ -81,89 +117,74 @@ static void benchmark(void) {
 			printf("nodes found %lli\n\n", nodes);
 			printf("nps %i\n", nps);
 			break;
-		} else {
+		} else if (v) {
 			printf("fen %s\n", perft_f[i]);
 			printf("depth %i\n", perft_d[i]);
 			printf("nodes %lli\n", nodes);
 			printf("nps %i\n", nps);
 		}
 
-		if (i == NUM_PERFT_POSITIONS - 1) {
+		if (i == NUM_TEST_POSITIONS - 1) {
 			nps = (int)((double)total_nodes / total_secs);
-
-			printf("\nPERFT PASSED!!\n");
+			printf("PERFT PASSED!!\n");
 			printf("total nodes %lli\n", total_nodes);
 			printf("nps %i\n\n", nps);
 		}
-	}
-
-	for (int i = 0; i < NUM_PERFT_POSITIONS; i++) {
-		load_position(perft_f[i]);
-		printf("\nsearch test %i\n", i);
-		printf("fen %s\n", perft_f[i]);
-
-		clock_t t1 = clock();
-		search_async();
-		while (((double)(clock() - t1) / (double)CLOCKS_PER_SEC) < 10.0 );
-		stop_search();
-		
-		double secs = (double)(clock() - t1) / (double)CLOCKS_PER_SEC;
-		Search_Info si = query_info();
-		printf("nodes %llu\n", si.nodes);
-		printf("nps %i\n", (int)((double)si.nodes / secs) );
 	}
 }
 
 int main(int argc, char** argv) {
 	init_engine();
-	benchmark();
+	// hash_test();
+	// perft_test(0);
+	// search_test(0);
 
-	/*
+	return 0;
+	
 	// test game loop!!! yayyyyy
 	while (1) {
-		char fen[500];
-		gets(fen);
+	char fen[500];
+	gets(fen);
 
-		load_position(fen);
+	load_position(fen);
 
 
-		int ms;
-		char disc;
-		scanf("%i%c", &ms, &disc);
+	int ms;
+	char disc;
+	scanf("%i%c", &ms, &disc);
 
-		search_async();
-		clock_t t1 = clock();
-		clock_t interval = t1;
+	search_async();
+	clock_t t1 = clock();
+	clock_t interval = t1;
 
-		while (1) {
-			clock_t t2 = clock();
-			double secs = (double)(t2 - t1) / (double)CLOCKS_PER_SEC;
-			if (secs * 1000.0 > ms) 
-				break;
-			if ((double)(t2 - interval) / (double)CLOCKS_PER_SEC * 1000.0 > 500) {
-				interval = t2;
-				Search_Info si = query_info();
-				printf("depth %i score %i nodes %llu nps %i ", si.depth, si.score, si.nodes, (int)(si.nodes / secs));
-
-				printf("pv ");
-				for (int i = 0; i < si.pvc; i++) {
-					printf("%s ", si.pv[i]);
-				}
-				printf("\n");
-			}
-		}
-		stop_search();
-
+	while (1) {
 		clock_t t2 = clock();
 		double secs = (double)(t2 - t1) / (double)CLOCKS_PER_SEC;
-		Search_Info si = query_info();
-		printf("depth %i score %i nodes %llu nps %i ", si.depth, si.score, si.nodes, (int)(si.nodes / secs));
+		if (secs * 1000.0 > ms) 
+			break;
+		if ((double)(t2 - interval) / (double)CLOCKS_PER_SEC * 1000.0 > 500) {
+			interval = t2;
+			Search_Info si = query_info();
+			printf("depth %i score %i nodes %llu nps %i ", si.depth, si.score, si.nodes, (int)(si.nodes / secs));
 
-		printf("pv ");
-		for (int i = 0; i < si.pvc; i++) {
-			printf("%s ", si.pv[i]);
+			printf("pv ");
+			for (int i = 0; i < si.pvc; i++) {
+				printf("%s ", si.pv[i]);
+			}
+			printf("\n");
 		}
-		printf("\n");
 	}
-	*/
+	stop_search();
+
+	clock_t t2 = clock();
+	double secs = (double)(t2 - t1) / (double)CLOCKS_PER_SEC;
+	Search_Info si = query_info();
+	printf("depth %i score %i nodes %llu nps %i ", si.depth, si.score, si.nodes, (int)(si.nodes / secs));
+
+	printf("pv ");
+	for (int i = 0; i < si.pvc; i++) {
+		printf("%s ", si.pv[i]);
+	}
+	printf("\n");
+	}
 }

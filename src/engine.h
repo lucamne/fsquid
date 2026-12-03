@@ -29,6 +29,7 @@ typedef struct {
  *======================================================================*/
 int init_engine(void);
 // initialize engine
+// loads up the start position
 
 int load_position(const char* fen);
 // load a position from a null terminated fenstring
@@ -49,5 +50,8 @@ Search_Info query_info(void);
 // thread safe
 // get info about running search
 // stats are zeroed during initialization and when search starts
+
+void hash_test(void);
+// temporary code to verifying hashing works
 
 #endif

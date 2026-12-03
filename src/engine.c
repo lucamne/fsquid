@@ -117,7 +117,6 @@ typedef struct {
 struct FSquid {
 	Position pos;                  // current position
 	mtx_t pos_mut;                 // position mutex
-	char pos_loaded;               // is a position loaded
 	TT_Entry* tt;                  // transposition table
 	int tt_size;                   // transposition table size
 	Hash tt_key;                   // usage: hash & key = table index
@@ -180,6 +179,7 @@ static int unlock_pv(void) {
 #include "move.c"                      // move generation and move making
 #include "search.c"                    // search game tree for best move
 #include "bench.c"                     // benchmarking tools
+#include "debug.c"                     // temp debugging code
 
 /*======================================================================
  * Engine Calls
@@ -200,6 +200,9 @@ int init_engine(void) {
 	GLOBAL.tt = NULL;
 	init_tt(12000000);
 
+	const char* start_fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+	if (load_position(start_fen)) return 1;
+
 	return 0;
 }
 
@@ -207,24 +210,22 @@ int load_position(const char* fen) {
 	Position p = {0};
 	if (load_position_from_fen(&p, fen)) return 1;
 
-	lock_position();
+	if (lock_position()) return 1;
 	GLOBAL.pos = p;
-	unlock_position();
+	if (unlock_position()) return 1;
 
-	GLOBAL.pos_loaded = 1;
 	return 0;
 }
 
 long long perft(int depth) {
-	if (!GLOBAL.pos_loaded) return -1;
-	lock_position();
+	if (lock_position()) return -1;
 	Position pos = GLOBAL.pos;
-	unlock_position();
+	if (unlock_position()) return -1;
 	return rcrsv_perft(&pos, depth);
 }
 
 int search_async(void) {
-	if (GLOBAL.SEARCHING || !GLOBAL.pos_loaded) return 1;
+	if (GLOBAL.SEARCHING) return 1;
 	GLOBAL.HALT = 0;
 
 	// start thread
@@ -252,7 +253,7 @@ Search_Info query_info() {
 	si.nodes = GLOBAL.STATS.nodes;
 	si.score = GLOBAL.STATS.score;
 
-	lock_pv();
+	if (lock_pv()) return si;
 	for (int i = 0; i < GLOBAL.STATS.pv.num_moves; i++) {
 		move_to_amove(si.pv[i], GLOBAL.STATS.pv.moves[i]);
 	}

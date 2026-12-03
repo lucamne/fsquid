@@ -186,9 +186,9 @@ static int ab_nega(
 // launch an iteratively deepening alpha beta search of position to depth
 void iterative_ab_search(void) {
 	Position pos;
-	lock_position();
+	if (lock_position()) return;
 	pos = GLOBAL.pos;
-	unlock_position();
+	if (unlock_position()) return;
 
 	const int ASP_WIN = 40;
 	int alpha = -INF;
