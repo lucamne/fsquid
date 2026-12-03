@@ -1635,7 +1635,7 @@ static int gen_pseudo_tactical_moves(Move* move_list, const Position* position) 
 // swap source piece from src to dest, handle castling as well
 // could be used to make or unmake move
 // updates lazy eval as well
-static void make_move_update_bitboards(Position* position, Move move) {
+NOINLINE static void make_move_update_bitboards(Position* position, Move move) {
 	const int side_to_move = (int)position->side_to_move;
 	const int src = (int)get_move_src(move);
 	const int dest = (int)get_move_dest(move);
