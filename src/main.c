@@ -5,46 +5,121 @@
 
 #define STARTING_FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
+#define NUM_PERFT_POSITIONS 6
 #define PRFT1_F "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 #define PRFT1_D 6
 #define PRFT1_R 119060324
+#define PRFT2_F "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1"
+#define PRFT2_D 5
+#define PRFT2_R 193690690
+#define PRFT3_F "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1 "
+#define PRFT3_D 6
+#define PRFT3_R 11030083
+#define PRFT4_F "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1"
+#define PRFT4_D 6
+#define PRFT4_R 706045033
+#define PRFT5_F "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8"
+#define PRFT5_D 5
+#define PRFT5_R 89941194
+#define PRFT6_F "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10"
+#define PRFT6_D 5
+#define PRFT6_R 164075551
+
+
+// benchmark move generation and search speed
+static void benchmark(void) {
+
+	printf("\n>Running Benchmark...\n");
+
+	const char* perft_f[NUM_PERFT_POSITIONS] = {
+		PRFT1_F,
+		PRFT2_F,
+		PRFT3_F,
+		PRFT4_F,
+		PRFT5_F,
+		PRFT6_F,
+	};
+	int perft_d[NUM_PERFT_POSITIONS] = {
+		PRFT1_D,
+		PRFT2_D,
+		PRFT3_D,
+		PRFT4_D,
+		PRFT5_D,
+		PRFT6_D,
+	};
+	long long perft_r[NUM_PERFT_POSITIONS] = {
+		PRFT1_R,
+		PRFT2_R,
+		PRFT3_R,
+		PRFT4_R,
+		PRFT5_R,
+		PRFT6_R,
+	};
+
+	printf(">Perft Test\n");
+
+	double total_secs = 0;
+	long long total_nodes = 0;
+	for (int i = 0; i < NUM_PERFT_POSITIONS; i++) {
+		printf("\n--Position %i--\n", i);
+		load_position(perft_f[i]);
+
+		clock_t t1 = clock();
+		long long nodes = perft(perft_d[i]);
+		clock_t t2 = clock();
+
+		total_nodes += nodes;
+		double secs = (double)(t2 - t1) / (double)CLOCKS_PER_SEC;
+		total_secs += secs;
+		int nps = (int)((double)nodes / secs);
+
+		if (nodes != perft_r[i]) {
+			printf("PERFT FAILED!!\n");
+			printf("fen %s\n", perft_f[i]);
+			printf("depth %d\n", perft_d[i]);
+			printf("nodes expected %lli\n", perft_r[i]);
+			printf("nodes found %lli\n\n", nodes);
+			printf("nps %i\n", nps);
+			break;
+		} else {
+			printf("fen %s\n", perft_f[i]);
+			printf("depth %i\n", perft_d[i]);
+			printf("nodes %lli\n", nodes);
+			printf("nps %i\n", nps);
+		}
+
+		if (i == NUM_PERFT_POSITIONS - 1) {
+			nps = (int)((double)total_nodes / total_secs);
+
+			printf("\nPERFT PASSED!!\n");
+			printf("total nodes %lli\n", total_nodes);
+			printf("nps %i\n\n", nps);
+		}
+	}
+
+	for (int i = 0; i < NUM_PERFT_POSITIONS; i++) {
+		load_position(perft_f[i]);
+		printf("\nsearch test %i\n", i);
+		printf("fen %s\n", perft_f[i]);
+
+		clock_t t1 = clock();
+		search_async();
+		while (((double)(clock() - t1) / (double)CLOCKS_PER_SEC) < 10.0 );
+		stop_search();
+		
+		double secs = (double)(clock() - t1) / (double)CLOCKS_PER_SEC;
+		Search_Info si = query_info();
+		printf("nodes %llu\n", si.nodes);
+		printf("nps %i\n", (int)((double)si.nodes / secs) );
+	}
+}
 
 int main(int argc, char** argv) {
 	init_engine();
-
-	clock_t t1, t2;
-	int total_secs = 0;
-	double secs = 0;
-	int nps = 0;
-	long long total_nodes = 0;
-	long long nodes = 0;
-
-	load_position(PRFT1_F);
-	t1 = clock();
-	nodes = perft(PRFT1_D);
-	t2 = clock();
-	secs = (double)(t2 - t1) / (double)CLOCKS_PER_SEC;
-	nps = (int)((double)nodes / secs);
-
-	if (nodes != PRFT1_R) {
-		printf("\nPERFT FAILED!!\n");
-		printf("fen %s\n", PRFT1_F);
-		printf("depth %d\n", PRFT1_D);
-		printf("nodes expected %lli\n", PRFT1_R);
-		printf("nodes found %lli\n\n", nodes);
-		printf("nps %i\n\n", nps);
-	} else {
-		printf("\nPERFT PASSED!!\n");
-		printf("fen %s\n", PRFT1_F);
-		printf("depth %i\n", PRFT1_D);
-		printf("nodes found %lli\n", nodes);
-		printf("nps %i\n\n", nps);
-	}
-
-
+	benchmark();
 
 	/*
-	 * test game loop!!! yayyyyy
+	// test game loop!!! yayyyyy
 	while (1) {
 		char fen[500];
 		gets(fen);
