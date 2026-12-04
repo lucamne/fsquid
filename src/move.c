@@ -1493,6 +1493,30 @@ static Bitboard get_xray_targets(const Position* position, int side) {
 	return xrays;
 }
 
+/*
+// sort a move list by the following order of precedence
+//	higher promo piece type > lower/no promo piece type
+//	higher value capture > lower value/no capture
+//	lower value piece type > higher value piece type
+//
+//	TODO this is really only for tactical moves right now
+//	this score could probably be collected during move generation
+static void quicksort(Move* ml, int c) {
+	if (c == 1) return;
+	if (c == 2) {
+		if (move_score(ml[0]) < move_score(ml[1])) {
+			Move m = ml[0];
+			ml[0] = ml[1];
+			ml[1] = m;
+		}
+		return;
+	}
+
+	int pivot_score = move_score(ml[c / 2]);
+	int pi = 0;
+}
+*/
+
 // generate pseudo legal moves from position and store in move_list
 // move_list memory should be handled by calller and be adequately large
 // return number of moves in list
@@ -1555,6 +1579,8 @@ static int gen_pseudo_moves(Move* move_list, const Position* position) {
 			&num_tact_moves, 
 			&num_quiet_moves,
 			opp_disjoint_targets);
+
+	quicksort(tact_moves, num_tact_moves);
 
 	// copy capture and quiet moves into move list
 	int total_moves = num_tact_moves + num_quiet_moves;

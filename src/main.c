@@ -136,10 +136,8 @@ static void perft_test(int v) {
 int main(int argc, char** argv) {
 	init_engine();
 	// hash_test();
-	perft_test(0);
+	// perft_test(0);
 	// search_test(0);
-
-	return 0;
 	
 	// test game loop!!! yayyyyy
 	while (1) {
