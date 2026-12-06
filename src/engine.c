@@ -77,7 +77,6 @@ typedef U64 Move;                      // internal move encoding
 // 22-25	= promotion piece type
 // 26-29 	= castle type
 // 30		= need safety check
-// 31-49	= position state field
 
 // transposition table entry node type
 typedef enum {

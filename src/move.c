@@ -25,7 +25,6 @@
 #define MOVE_PROMO_PT_SHIFT 22
 #define MOVE_CASTLE_TYPE_SHIFT 26
 #define MOVE_NEED_SAFETY_CHECK_SHIFT 30
-#define MOVE_STATE_COPY_SHIFT 31
 static const U64 MOVE_SRC = 0x3fu << MOVE_SRC_SHIFT;
 static const U64 MOVE_DEST = 0x3fu << MOVE_DEST_SHIFT;
 static const U64 MOVE_SRC_PT = 0xfu << MOVE_SRC_PT_SHIFT;
@@ -35,7 +34,6 @@ static const U64 MOVE_IS_PROMO = 0x1u << MOVE_IS_PROMO_SHIFT;
 static const U64 MOVE_PROMO_PT = 0xfu << MOVE_PROMO_PT_SHIFT;
 static const U64 MOVE_CASTLE_TYPE = 0xfu << MOVE_CASTLE_TYPE_SHIFT;
 static const U64 MOVE_NEED_SAFETY_CHECK = 0x1u << MOVE_NEED_SAFETY_CHECK_SHIFT;
-static const U64 MOVE_STATE_COPY = 0x7ffffu << MOVE_STATE_COPY_SHIFT;
 
 // indexed by square, & the output of updater[src] and updater[dest] to
 // position->state_field to update castle rights
@@ -284,14 +282,12 @@ static int add_basic_capture(
 // move is assumed to be a quiet move 
 // 	(not promo, not castle)
 static int add_basic_quiet(
-		const Position* position,
 		Move* move_list,
 		Piece_Type pt,
 		int src,
 		Bitboard targets,
 		int need_safety_check) {
 
-	ASSERT(position);
 	ASSERT(move_list);
 	ASSERT(is_valid_pt(pt));
 	ASSERT(is_valid_square(src));
@@ -613,7 +609,6 @@ static void gen_king_moves(
 			1);
 
 	*num_quiet_moves += add_basic_quiet(
-			position, 
 			quiet_moves + *num_quiet_moves,
 			pt, 
 			src,
@@ -664,7 +659,6 @@ static void gen_tactical_king_moves(
 
 	if (position->piece_boards[pt] & opp_disjoint_targets) {
 		*num_tact_moves += add_basic_quiet(
-				position, 
 				tact_moves + *num_tact_moves,
 				pt, 
 				src,
@@ -724,7 +718,6 @@ static void gen_knight_moves(
 		if (!king_in_check) {
 			Bitboard quiet_targets = targets ^ capture_targets;
 			*num_quiet_moves += add_basic_quiet(
-					position, 
 					quiet_moves + *num_quiet_moves,
 					pt, 
 					src,
@@ -923,7 +916,6 @@ static void gen_pawn_standard_moves(
 			quiet_targets &= ~occupied;
 
 			*num_quiet_moves += add_basic_quiet(
-					position, 
 					quiet_moves + *num_quiet_moves,
 					pt, 
 					src,
@@ -1074,7 +1066,6 @@ static void gen_pawn_start_moves(
 			quiet_targets &= ~occupied;
 
 			*num_quiet_moves += add_basic_quiet(
-					position, 
 					quiet_moves + *num_quiet_moves,
 					pt, 
 					src,
@@ -1315,7 +1306,6 @@ static void gen_sliding_moves(
 			}
 			if (quiet_targets && !king_in_check) {
 				*num_quiet_moves += add_basic_quiet(
-						position, 
 						quiet_moves + *num_quiet_moves, 
 						pt, 
 						src, 
