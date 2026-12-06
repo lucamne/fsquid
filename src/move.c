@@ -1493,31 +1493,58 @@ static Bitboard get_xray_targets(const Position* position, int side) {
 	return xrays;
 }
 
-/*
-// sort a move list by the following order of precedence
-//	higher promo piece type > lower/no promo piece type
-//	higher value capture > lower value/no capture
-//	lower value piece type > higher value piece type
-//
-//	TODO this is really only for tactical moves right now
-//	this score could probably be collected during move generation
-static void quicksort(Move* ml, int c) {
-	if (c == 1) return;
-	if (c == 2) {
-		if (move_score(ml[0]) < move_score(ml[1])) {
-			Move m = ml[0];
-			ml[0] = ml[1];
-			ml[1] = m;
+// assign move score
+// can probably be done during generation
+static int move_score(Move m) {
+	// score precedence:
+	// most valuable promotions
+	// most valuable captures
+	// last valuable source piece (if capturing)
+	// most valuable source piece (if not capturing)
+	int score = 0;
+	score += 100 * (int)get_move_is_promo(m) * (int)get_move_promo_pt(m);
+	score += 10 * (int)get_move_is_capture(m) * (int)get_move_cap_pt(m);
+	score += (int)get_move_is_capture(m) * (BK - (int)get_move_src_pt(m));
+	score += (int)!(get_move_is_capture(m)) * (int)get_move_src_pt(m);
+	return score;
+}
+
+
+// sort moves in descending order according to value returned by move_score
+// input start of move list and length
+static void sort_moves(Move* ml, int len) {
+	ASSERT(ml);
+
+	if (len <= 1) return;
+
+	int pivot_val = move_score(ml[0]);
+	int i = 0;
+	int j = len - 1;
+	int crossover = 0;
+
+	while (1) {
+		while (move_score(ml[i]) > pivot_val)
+			i++;
+		while (move_score(ml[j]) < pivot_val)
+			j--;
+		if (i >= j) {
+			crossover = j;
+			break;
 		}
-		return;
+
+		ASSERT(j >= 0);
+		ASSERT(i < len);
+		Move m = ml[i];
+		ml[i++] = ml[j];
+		ml[j--] = m;
 	}
 
-	int pivot_score = move_score(ml[c / 2]);
-	int pi = 0;
+	sort_moves(ml, crossover + 1);
+	sort_moves(ml + crossover + 1, len - crossover - 1);
 }
-*/
 
 // generate pseudo legal moves from position and store in move_list
+// NO move ordering is applied beyond generation order
 // move_list memory should be handled by calller and be adequately large
 // return number of moves in list
 static int gen_pseudo_moves(Move* move_list, const Position* position) {
@@ -1580,8 +1607,6 @@ static int gen_pseudo_moves(Move* move_list, const Position* position) {
 			&num_quiet_moves,
 			opp_disjoint_targets);
 
-	quicksort(tact_moves, num_tact_moves);
-
 	// copy capture and quiet moves into move list
 	int total_moves = num_tact_moves + num_quiet_moves;
 	ASSERT(total_moves <= MOVE_LIST_SIZE);
@@ -1599,6 +1624,7 @@ static int gen_pseudo_moves(Move* move_list, const Position* position) {
 }
 
 // generate pseudo legal TACTICAL moves from position and store in move_list
+// move ordering IS applied to these
 // move_list memory should be handled by calller and be adequately large
 // return number of moves in list
 static int gen_pseudo_tactical_moves(Move* move_list, const Position* position) {
@@ -1650,6 +1676,9 @@ static int gen_pseudo_tactical_moves(Move* move_list, const Position* position) 
 			tact_moves, 
 			&num_tact_moves, 
 			opp_disjoint_targets);
+
+	// apply move ordering
+	sort_moves(tact_moves, num_tact_moves);
 
 	memcpy(
 			move_list, 
@@ -2059,7 +2088,7 @@ static void move_to_amove(AMove am, Move m) {
 	am[1] = (char)sq_to_rank(src) + '1';
 	am[2] = (char)sq_to_file(dest) + 'a';
 	am[3] = (char)sq_to_rank(dest) + '1';
-	
+
 	if (get_move_is_promo(m)) {
 		char c;
 		switch(get_move_promo_pt(m)) {

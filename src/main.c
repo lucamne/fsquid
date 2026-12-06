@@ -25,9 +25,10 @@
 #define PRFT6_D 5
 #define PRFT6_R 164075551
 
-// benchmark search speed
+// benchmark search nps
+// return total nodes per second
 // pass 1 for verbose output, 0 for minimal
-static void search_test(int v) {
+static int search_nps_test(int v) {
 	const char* pos_f[NUM_TEST_POSITIONS] = {
 		PRFT1_F,
 		PRFT2_F,
@@ -38,9 +39,10 @@ static void search_test(int v) {
 	};
 
 	printf(">Search Benchmark\n");
+	printf(">Testing NPS...\n");
 
 	long long total_nodes = 0;
-	double search_time = 10.0;
+	const double search_time = 2.0;
 	for (int i = 0; i < NUM_TEST_POSITIONS; i++) {
 		load_position(pos_f[i]);
 			printf("--Position %i--\n", i);
@@ -60,8 +62,48 @@ static void search_test(int v) {
 			printf("nps %i\n", (int)((double)si.nodes / secs) );
 		}
 	}
+	int nps = (int)((double)total_nodes / (search_time * NUM_TEST_POSITIONS));
 	printf("total nodes %lli\n", total_nodes);
-	printf("nps %i\n", (int)((double)total_nodes / (search_time * NUM_TEST_POSITIONS)));
+	printf("nps %i\n", nps);
+
+	return nps;
+}
+
+// benchmark search time to depth
+// pass 1 for verbose output, 0 for minimal
+// return total search time
+static double search_to_depth_test(int v) {
+	const char* pos_f[NUM_TEST_POSITIONS] = {
+		PRFT1_F,
+		PRFT2_F,
+		PRFT3_F,
+		PRFT4_F,
+		PRFT5_F,
+		PRFT6_F,
+	};
+
+	printf(">Benchmarking search to depth...\n");
+	const int depth_goal = 9;
+	double total_secs = 0.0;
+	for (int i = 0; i < NUM_TEST_POSITIONS; i++) {
+		load_position(pos_f[i]);
+			printf("--Position %i--\n", i);
+		if (v)
+			printf("fen %s\n", pos_f[i]);
+
+		clock_t t1 = clock();
+		search_async();
+		while (query_info().depth <= depth_goal);
+		stop_search();
+		double secs = (double)(clock() - t1) / (double)CLOCKS_PER_SEC;
+		total_secs += secs;
+
+		if (v) {
+			printf("depth %i searched in %fs\n", depth_goal, secs);
+		}
+	}
+	printf("\ndepth %i searched in all positions in %fs\n", depth_goal, total_secs);
+	return total_secs;
 }
 
 // benchmark move generation 
@@ -137,7 +179,21 @@ int main(int argc, char** argv) {
 	init_engine();
 	// hash_test();
 	// perft_test(0);
-	// search_test(0);
+	// search_test(1);
+	search_nps_test(1);
+
+	return 0;
+
+	int res[20];
+	for (int i = 0; i < 20; i++) {
+		printf("***Run %i***\n", i + 1);
+		res[i] = search_nps_test(0);
+	}
+
+	for (int i = 0; i < 20; i++) {
+		printf("%i\n", res[i]);
+	}
+
 	
 	// test game loop!!! yayyyyy
 	while (1) {
