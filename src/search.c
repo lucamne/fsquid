@@ -178,7 +178,7 @@ static int ab_nega(
 	}
 
 	if (best_move)  tt_add(pos->hash, PV_NODE, depth, alpha, *best_move);
-	else		tt_add(pos->hash, ALL_NODE, depth, alpha, 0);
+	else		tt_add(pos->hash, ALL_NODE, depth, alpha, (Move)0);
 
 	return alpha;
 }

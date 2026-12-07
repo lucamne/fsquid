@@ -259,6 +259,7 @@ static int add_basic_capture(
 		int dest = target_squares[j];
 		Piece_Type cap_pt = get_piece_at_square(position, dest);
 		ASSERT(is_valid_pt(cap_pt));
+		ASSERT((pt < BP && cap_pt >= BP) || (pt >= BP && cap_pt < BP));
 
 		Unpacked_Move unpacked_move = {
 			src,
@@ -1816,6 +1817,35 @@ NOINLINE static void make_move_update_bitboards(Position* position, Move move) {
 	}
 	position->occupied_board = position->color_boards[WHITE] | 
 		position->color_boards[BLACK];
+
+	// catch some nasty bugs
+	ASSERT(position->color_boards[0] == (position->piece_boards[WP] |
+				position->piece_boards[WN] |
+				position->piece_boards[WB] |
+				position->piece_boards[WR] |
+				position->piece_boards[WQ] |
+				position->piece_boards[WK]
+				));
+	ASSERT(position->color_boards[1] == (position->piece_boards[BP] |
+				position->piece_boards[BN] |
+				position->piece_boards[BB] |
+				position->piece_boards[BR] |
+				position->piece_boards[BQ] |
+				position->piece_boards[BK]
+				));
+	ASSERT(position->occupied_board == (position->piece_boards[WP] |
+				position->piece_boards[WN] |
+				position->piece_boards[WB] |
+				position->piece_boards[WR] |
+				position->piece_boards[WQ] |
+				position->piece_boards[WK] |
+				position->piece_boards[BP] |
+				position->piece_boards[BN] |
+				position->piece_boards[BB] |
+				position->piece_boards[BR] |
+				position->piece_boards[BQ] |
+				position->piece_boards[BK]
+				));
 }
 
 // return 1 if square is attacked by side, 0 if not

@@ -56,13 +56,13 @@ static void init_zobrist_keys(void) {
 	}
 
 	// ep square
-	// all inactive squares get same key
 	U64 no_ep = get_rand(&ranctx);
-	for (int i = 0; i <= 0x3f; i++) {
-		ZOBRIST_EP[i] = no_ep;
-	}
-	// active squares get their own key
-	for (int i = 0x40; i < NUM_EP_PERMS; i++) {
-		ZOBRIST_EP[i] = get_rand(&ranctx);
+	for (int i = 0x0; i < NUM_EP_PERMS; i++) {
+		// active squares get their own key
+		if (i & 1u)
+			ZOBRIST_EP[i] = get_rand(&ranctx);
+		// all inactive squares get same key
+		else
+			ZOBRIST_EP[i] = no_ep;
 	}
 }

@@ -199,6 +199,7 @@ int init_engine(void) {
 	ASSERT(!GLOBAL.tt);
 	GLOBAL.tt = NULL;
 	init_tt(12000000);
+	// init_tt(1);
 
 	const char* start_fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 	if (load_position(start_fen)) return 1;
