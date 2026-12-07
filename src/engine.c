@@ -11,7 +11,7 @@
  *======================================================================*/
 #define ASSERT(x) assert((x))
 
-typedef uint64_t U64, Bitboard, Bitfield, Hash;
+typedef uint64_t U64, Bitboard, Hash;
 typedef uint32_t U32;
 
 #ifdef WINDOWS
@@ -37,13 +37,11 @@ typedef struct {
 	Bitboard piece_boards[NUM_PIECE_TYPES];	
 
 	/* Incrementally Updated on Make/Unmake Move */
-	unsigned int side_to_move;
-	int fullmoves;
 	Bitboard color_boards[NUM_COLORS];
 	Bitboard occupied_board;       // all occupied squares (white | black)
 	
 	/* Set and Copied on Make/Unmake Move */
-	Bitfield state_field;
+	U32 state_field;
 	// bitfield of auxilary position information
 	//
 	// bits		| data
@@ -55,6 +53,8 @@ typedef struct {
 	// 9		= Black kingside castle
 	// 10		= Black queenside castle
 	// 11-18	= halfmove clock
+	// 19		= side to move
+	// 20-32        = fullmoves
 
 	// piece square values, updated incrementally during make_move()
 	int psq_mg;
@@ -172,8 +172,8 @@ static int unlock_pv(void) {
  *======================================================================*/
 #include "bit.c"                       // bitwise operations on U64s
 #include "zobrist.c"                   // zobrist keys for hashing
-#include "eval.c"                      // piece square tables
 #include "position.c"                  // position helpers
+#include "eval.c"                      // piece square tables
 #include "target.c"                    // precomputed target tables
 #include "tt.c"                        // transposition table helpers
 #include "move.c"                      // move generation and move making

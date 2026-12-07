@@ -7,20 +7,20 @@ Design
 - lazy SMP on basic ab pruning (asp windows, iterative deepening, shared tt table)
 
 TODO
-1. create api
-	- handle errors for locking functions
-	- test multithreading issues
-2. optimize
-	- test make unmake
-		- if not making/unmaking add fullmoves and side to bitfield
+1. optimize
+	- convert Move to U32 and use move typedef for consistency
 	- test struct v bitfield
 	- standard optimizing stuff
-3. create handler
+2. create handler
 	- uci loop
 	- add make move to api
-4. multi-thread the search
-5. deep clean (comment and organize)
-6. elo testing
+	- add history to global
+3. elo testing
+	- create method for SPRT testing
+4. improve eval
+	- king safety and mobility
+5. multi-thread the search
+6. deep clean (comment and organize)
 
 - testing
 	- test bitfield vs struct for non bitboards

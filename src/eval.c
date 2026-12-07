@@ -201,5 +201,5 @@ static int eval(const Position* pos) {
 	int interp = (pos->psq_mg * phase + pos->psq_eg * (MAX_PHASE - phase)) 
 		/ MAX_PHASE;
 
-	return interp - (2 * interp * pos->side_to_move);
+	return interp - (2 * interp * get_side_to_move(pos));
 }

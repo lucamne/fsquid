@@ -13,15 +13,19 @@
 #define POS_BK_CASTLE_SHIFT 9
 #define POS_BQ_CASTLE_SHIFT 10
 #define POS_HALFMOVES_SHIFT 11
-static const U64 POS_EP_ACTIVE = 0x1u << POS_EP_ACTIVE_SHIFT;
-static const U64 POS_EP_SQUARE = 0x3fu << POS_EP_SQUARE_SHIFT;
-static const U64 POS_EP_STATUS = 0x7fu << POS_EP_STATUS_SHIFT;
-static const U64 POS_WK_CASTLE = 0x1u << POS_WK_CASTLE_SHIFT;
-static const U64 POS_WQ_CASTLE = 0x1u << POS_WQ_CASTLE_SHIFT;
-static const U64 POS_BK_CASTLE = 0x1u << POS_BK_CASTLE_SHIFT;
-static const U64 POS_BQ_CASTLE = 0x1u << POS_BQ_CASTLE_SHIFT;
-static const U64 POS_ALL_CASTLE = 0xfu << POS_ALL_CASTLE_SHIFT;
-static const U64 POS_HALFMOVES = 0xffu << POS_HALFMOVES_SHIFT;
+#define POS_SIDE_SHIFT 19
+#define POS_FULLMOVES_SHIFT 20
+static const U32 POS_EP_ACTIVE = 0x1u << POS_EP_ACTIVE_SHIFT;
+static const U32 POS_EP_SQUARE = 0x3fu << POS_EP_SQUARE_SHIFT;
+static const U32 POS_EP_STATUS = 0x7fu << POS_EP_STATUS_SHIFT;
+static const U32 POS_WK_CASTLE = 0x1u << POS_WK_CASTLE_SHIFT;
+static const U32 POS_WQ_CASTLE = 0x1u << POS_WQ_CASTLE_SHIFT;
+static const U32 POS_BK_CASTLE = 0x1u << POS_BK_CASTLE_SHIFT;
+static const U32 POS_BQ_CASTLE = 0x1u << POS_BQ_CASTLE_SHIFT;
+static const U32 POS_ALL_CASTLE = 0xfu << POS_ALL_CASTLE_SHIFT;
+static const U32 POS_HALFMOVES = 0xffu << POS_HALFMOVES_SHIFT;
+static const U32 POS_SIDE_TO_MOVE = 0x1u << POS_SIDE_SHIFT;
+static const U32 POS_FULLMOVES = 0x1fffu << POS_FULLMOVES_SHIFT;
 
 static const int EMPTY_SQUARE = -1;
 static const U64 RANK_MASK = 0xff;
@@ -81,49 +85,59 @@ static void set_piece(Position* p, Piece_Type pt, int square) {
 }
 
 /* state field functions */
-static U64 get_ep_active(const Position* p) {
+static U32 get_ep_active(const Position* p) {
 	ASSERT(p);
 	return (p->state_field & POS_EP_ACTIVE) >> POS_EP_ACTIVE_SHIFT;
 }
 
-static U64 get_ep_square(const Position* p) {
+static U32 get_ep_square(const Position* p) {
 	ASSERT(p);
 	return (p->state_field & POS_EP_SQUARE) >> POS_EP_SQUARE_SHIFT;
 }
 
-static U64 get_ep_status(const Position* p) {
+static U32 get_ep_status(const Position* p) {
 	ASSERT(p);
 	return (p->state_field & POS_EP_STATUS) >> POS_EP_STATUS_SHIFT;
 }
 
-static U64 get_wk_castle(const Position* p) {
+static U32 get_wk_castle(const Position* p) {
 	ASSERT(p);
 	return (p->state_field & POS_WK_CASTLE) >> POS_WK_CASTLE_SHIFT;
 }
 
-static U64 get_wq_castle(const Position* p) {
+static U32 get_wq_castle(const Position* p) {
 	ASSERT(p);
 	return (p->state_field & POS_WQ_CASTLE) >> POS_WQ_CASTLE_SHIFT;
 }
 
-static U64 get_bk_castle(const Position* p) {
+static U32 get_bk_castle(const Position* p) {
 	ASSERT(p);
 	return (p->state_field & POS_BK_CASTLE) >> POS_BK_CASTLE_SHIFT;
 }
 
-static U64 get_bq_castle(const Position* p) {
+static U32 get_bq_castle(const Position* p) {
 	ASSERT(p);
 	return (p->state_field & POS_BQ_CASTLE) >> POS_BQ_CASTLE_SHIFT;
 }
 
-static U64 get_all_castle(const Position* p) {
+static U32 get_all_castle(const Position* p) {
 	ASSERT(p);
 	return (p->state_field & POS_ALL_CASTLE) >> POS_ALL_CASTLE_SHIFT;
 }
 
-static U64 get_halfmoves(const Position* p) {
+static U32 get_halfmoves(const Position* p) {
 	ASSERT(p);
 	return (p->state_field & POS_HALFMOVES) >> POS_HALFMOVES_SHIFT;
+}
+
+static U32 get_side_to_move(const Position* p) {
+	ASSERT(p);
+	return (p->state_field & POS_SIDE_TO_MOVE) >> POS_SIDE_SHIFT;
+}
+
+static U32 get_fullmoves(const Position* p) {
+	ASSERT(p);
+	return (p->state_field & POS_FULLMOVES) >> POS_FULLMOVES_SHIFT;
 }
 
 static void clear_ep_active(Position* p) {
@@ -139,9 +153,9 @@ static void set_ep_active(Position* p) {
 static void set_ep_square(Position* p, int square) {
 	ASSERT(p);
 	ASSERT(is_valid_square(square));
-	Bitfield b = p->state_field;
+	U32 b = p->state_field;
 	p->state_field = (b & ~POS_EP_SQUARE) | 
-		((U64)square << POS_EP_SQUARE_SHIFT);
+		((U32)square << POS_EP_SQUARE_SHIFT);
 }
 
 static void clear_wk_castle(Position* p) {
@@ -187,22 +201,45 @@ static void set_bq_castle(Position* p) {
 static void set_halfmoves(Position* p, int halfmoves) {
 	ASSERT(p);
 	ASSERT(halfmoves <= 0xff);
-	Bitfield b = p->state_field;
+	U32 b = p->state_field;
 	p->state_field = (b & ~POS_HALFMOVES) | 
-		((U64)halfmoves << POS_HALFMOVES_SHIFT);
+		((U32)halfmoves << POS_HALFMOVES_SHIFT);
+}
+
+static void set_side_to_move(Position* p) {
+	ASSERT(p);
+	p->state_field |= POS_SIDE_TO_MOVE;
+}
+
+static void clear_side_to_move(Position* p) {
+	ASSERT(p);
+	p->state_field &= ~POS_SIDE_TO_MOVE;
+}
+
+static void flip_side_to_move(Position* p) {
+	ASSERT(p);
+	p->state_field ^= POS_SIDE_TO_MOVE;
+}
+
+static void set_fullmoves(Position* p, int fullmoves) {
+	ASSERT(p);
+	ASSERT(fullmoves <= 0x1fff);
+	U32 b = p->state_field;
+	p->state_field = (b & ~POS_FULLMOVES) | 
+		((U32)fullmoves << POS_FULLMOVES_SHIFT);
 }
 
 // get kingside castle bit of current side to move
-static U64 get_kingside_castle(const Position* p) {
+static U32 get_kingside_castle(const Position* p) {
 	ASSERT(p);
-	int castle_bit_offset = NUM_COLORS * p->side_to_move;
+	int castle_bit_offset = NUM_COLORS * get_side_to_move(p);
 	return p->state_field & (POS_WK_CASTLE << castle_bit_offset);
 }
 
 // get queenside castle bit of current side to move
-static U64 get_queenside_castle(const Position* p) {
+static U32 get_queenside_castle(const Position* p) {
 	ASSERT(p);
-	int castle_bit_offset = NUM_COLORS * p->side_to_move;
+	int castle_bit_offset = NUM_COLORS * get_side_to_move(p);
 	return p->state_field & (POS_WQ_CASTLE << castle_bit_offset);
 }
 
@@ -217,12 +254,12 @@ static void hash_piece(Position* pos, Piece_Type pt, int square) {
 // xor keys for current position state with position hash
 static void hash_state(Position* pos) {
 	ASSERT(pos);
-	pos->hash ^= ZOBRIST_SIDE * pos->side_to_move;
+	pos->hash ^= ZOBRIST_SIDE * get_side_to_move(pos);
 
-	Bitfield ep_status = get_ep_status(pos);
+	U32 ep_status = get_ep_status(pos);
 	pos->hash ^= ZOBRIST_EP[ep_status];
 
-	Bitfield castle_rights = get_all_castle(pos);
+	U32 castle_rights = get_all_castle(pos);
 	pos->hash ^= ZOBRIST_CASTLE[castle_rights];
 }
 
@@ -237,6 +274,7 @@ static int sq_to_file(int square) {
 }
 
 // parse a fenstring into a position
+static void update_psq_add(Position* pos, Piece_Type pt, int sq);
 static int load_position_from_fen(Position* pos, const char* fen) {
 	ASSERT(fen);
 	ASSERT(pos);
@@ -293,10 +331,10 @@ static int load_position_from_fen(Position* pos, const char* fen) {
 	char c = fen[++string_pos];
 	switch (c) {
 		case 'w': 
-			pos->side_to_move = WHITE; 
+			clear_side_to_move(pos); 
 			break;
 		case 'b': 
-			pos->side_to_move = BLACK; 
+			set_side_to_move(pos); 
 			break;
 		default:  
 			return 1;
@@ -365,7 +403,7 @@ static int load_position_from_fen(Position* pos, const char* fen) {
 		for(int i = 0; i < num_len - 1; i++) mult *= 10;
 		fullmove_sum += mult * (fen[string_pos++] - '0');
 	}
-	pos->fullmoves = fullmove_sum;
+	set_fullmoves(pos, fullmove_sum);
 
 	// init color_boards
 	Bitboard white_pieces = 0u;

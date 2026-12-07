@@ -160,7 +160,7 @@ static int ab_nega(
 
 	// stalemate if king is not attacked, otherwise checkmate
 	if (!legal_move_found) {
-		int side = pos->side_to_move;
+		int side = get_side_to_move(pos);
 		Piece_Type kpt = WK + COLOR_OFFSET * side;
 		int king_square = get_ls1b(pos->piece_boards[kpt]);
 

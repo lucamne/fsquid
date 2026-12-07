@@ -335,7 +335,7 @@ static int add_castle_moves(
 	ASSERT(move_list);
 
 	int moves_added = 0;
-	int side_to_move = position->side_to_move;
+	int side_to_move = get_side_to_move(position);
 	Bitboard occupied = position->occupied_board;
 	Piece_Type pt = WK + COLOR_OFFSET * side_to_move;
 
@@ -424,13 +424,13 @@ static int add_ep_capture(
 
 	if (!targets) return 0;
 
-	int side_to_move = position->side_to_move;
+	int side_to_move = get_side_to_move(position);
 	int dest = get_ls1b(targets);
 	Piece_Type cap_pt = get_piece_at_square(
 			position, 
 			dest - NUM_FILES + (2 * NUM_FILES * side_to_move));
 
-	ASSERT(dest == get_ep_square(position));
+	ASSERT(dest == (int)get_ep_square(position));
 	ASSERT(cap_pt == WP || cap_pt == BP);
 
 	Unpacked_Move unpacked_move = {
@@ -483,7 +483,7 @@ static int add_promo_capture(
 		ASSERT(is_valid_pt(cap_pt));
 
 		// insert move for each promo type
-		int color_offset = COLOR_OFFSET * position->side_to_move;
+		int color_offset = COLOR_OFFSET * get_side_to_move(position);
 		Unpacked_Move unpacked_move = {
 			src,
 			dest,
@@ -542,7 +542,7 @@ static int add_promo_quiet(
 		int dest = target_squares[j];
 
 		// insert move for each promo type
-		int color_offset = COLOR_OFFSET * position->side_to_move;
+		int color_offset = COLOR_OFFSET * get_side_to_move(position);
 		Unpacked_Move unpacked_move = {
 			src,
 			dest,
@@ -585,7 +585,7 @@ static void gen_king_moves(
 	ASSERT(num_tact_moves);
 	ASSERT(num_quiet_moves);
 
-	int side_to_move = (int)position->side_to_move;
+	int side_to_move = (int)get_side_to_move(position);
 	Piece_Type pt = WK + side_to_move * COLOR_OFFSET;
 	Bitboard same_color_pieces = position->color_boards[side_to_move];
 	Bitboard opp_color_pieces = position->color_boards[side_to_move ^ 1u];
@@ -634,7 +634,7 @@ static void gen_tactical_king_moves(
 	ASSERT(tact_moves);
 	ASSERT(num_tact_moves);
 
-	int side_to_move = (int)position->side_to_move;
+	int side_to_move = (int)get_side_to_move(position);
 	Piece_Type pt = WK + side_to_move * COLOR_OFFSET;
 	Bitboard same_color_pieces = position->color_boards[side_to_move];
 	Bitboard opp_color_pieces = position->color_boards[side_to_move ^ 1u];
@@ -685,7 +685,7 @@ static void gen_knight_moves(
 	ASSERT(num_tact_moves);
 	ASSERT(num_quiet_moves);
 
-	int side_to_move = (int)position->side_to_move;
+	int side_to_move = (int)get_side_to_move(position);
 	Piece_Type pt = WN + side_to_move * COLOR_OFFSET;
 	Bitboard knight_board = position->piece_boards[pt];
 
@@ -741,7 +741,7 @@ static void gen_knight_captures(
 	ASSERT(tact_moves);
 	ASSERT(num_tact_moves);
 
-	int side_to_move = (int)position->side_to_move;
+	int side_to_move = (int)get_side_to_move(position);
 	Piece_Type pt = WN + side_to_move * COLOR_OFFSET;
 	Bitboard knight_board = position->piece_boards[pt];
 
@@ -789,7 +789,7 @@ static void gen_pawn_promos(
 	ASSERT(num_tact_moves);
 
 	// get pawn by color
-	int side_to_move = (int)position->side_to_move;
+	int side_to_move = (int)get_side_to_move(position);
 	Piece_Type pt = WP + side_to_move * COLOR_OFFSET;
 
 	// get pawns on pre-promo rank (WHITE=6, BLACK=1)
@@ -860,7 +860,7 @@ static void gen_pawn_standard_moves(
 
 
 	// get pawn by color
-	int side_to_move = (int)position->side_to_move;
+	int side_to_move = (int)get_side_to_move(position);
 	Piece_Type pt = WP + side_to_move * COLOR_OFFSET;
 
 	// extract ranks 3 through 6
@@ -942,7 +942,7 @@ static void gen_pawn_captures(
 
 
 	// get pawn by color
-	int side_to_move = (int)position->side_to_move;
+	int side_to_move = (int)get_side_to_move(position);
 	Piece_Type pt = WP + side_to_move * COLOR_OFFSET;
 
 	// extract ranks 3 through 6
@@ -1012,7 +1012,7 @@ static void gen_pawn_start_moves(
 	ASSERT(num_quiet_moves);
 
 	// get pawn by color
-	int side_to_move = (int)position->side_to_move;
+	int side_to_move = (int)get_side_to_move(position);
 	Piece_Type pt = WP + side_to_move * COLOR_OFFSET;
 
 	// pawns on start squars are isolated using start rank
@@ -1157,7 +1157,7 @@ static void union_targets_from_ray(
 	ASSERT(quiet_targets);
 
 	Bitboard opp_color_pieces = 
-		position->color_boards[position->side_to_move ^ 1u];
+		position->color_boards[get_side_to_move(position) ^ 1u];
 	Bitboard occupied = position->occupied_board;
 
 	// retrieve ray mask, check if any squares in ray are occupied
@@ -1197,7 +1197,7 @@ static void union_captures_from_ray(
 	ASSERT(capture_targets);
 
 	Bitboard opp_color_pieces = 
-		position->color_boards[position->side_to_move ^ 1u];
+		position->color_boards[get_side_to_move(position) ^ 1u];
 	Bitboard occupied = position->occupied_board;
 
 	// retrieve ray mask, check if any squares in ray are occupied
@@ -1240,7 +1240,7 @@ static void gen_sliding_moves(
 	ASSERT(king_in_check == 0 || king_in_check == 1);
 	ASSERT(king_xrayed == 0 || king_xrayed == 1);
 
-	int side_to_move = (int)position->side_to_move;
+	int side_to_move = (int)get_side_to_move(position);
 	int need_safety_check = king_in_check || king_xrayed;
 
 	// iterate through sliding piece types
@@ -1332,7 +1332,7 @@ static void gen_sliding_captures(
 	ASSERT(king_in_check == 0 || king_in_check == 1);
 	ASSERT(king_xrayed == 0 || king_xrayed == 1);
 
-	int side_to_move = (int)position->side_to_move;
+	int side_to_move = (int)get_side_to_move(position);
 	int need_safety_check = king_in_check || king_xrayed;
 
 	// iterate through sliding piece types
@@ -1542,7 +1542,7 @@ static int gen_pseudo_moves(Move* move_list, const Position* position) {
 	ASSERT(move_list);
 	ASSERT(position);
 
-	int side_to_move = (int)position->side_to_move;
+	int side_to_move = (int)get_side_to_move(position);
 	int opp_side = side_to_move ^ 1u;
 
 	// use to chunk moves into capture and quiet moves
@@ -1622,7 +1622,7 @@ static int gen_pseudo_tactical_moves(Move* move_list, const Position* position) 
 	ASSERT(move_list);
 	ASSERT(position);
 
-	int side_to_move = (int)position->side_to_move;
+	int side_to_move = (int)get_side_to_move(position);
 	int opp_side = side_to_move ^ 1u;
 
 	// use to chunk moves into capture and quiet moves
@@ -1682,7 +1682,7 @@ static int gen_pseudo_tactical_moves(Move* move_list, const Position* position) 
 // could be used to make or unmake move
 // updates lazy eval as well
 NOINLINE static void make_move_update_bitboards(Position* position, Move move) {
-	const int side_to_move = (int)position->side_to_move;
+	const int side_to_move = (int)get_side_to_move(position);
 	const int src = (int)get_move_src(move);
 	const int dest = (int)get_move_dest(move);
 	const Piece_Type src_pt = get_move_src_pt(move);
@@ -1984,7 +1984,7 @@ static int make_move(Position* position, Move move) {
 	ASSERT(position);
 
 	Piece_Type src_pt = get_move_src_pt(move);
-	int side_to_move = position->side_to_move;
+	int side_to_move = get_side_to_move(position);
 	int src = (int)get_move_src(move);
 	int dest = (int)get_move_dest(move);
 
@@ -2058,8 +2058,8 @@ static int make_move(Position* position, Move move) {
 
 	// incremental updates
 	ASSERT(side_to_move == 1 || side_to_move == 0);
-	position->fullmoves += side_to_move;
-	position->side_to_move ^= 1u;
+	set_fullmoves(position, (int)get_fullmoves(position) + 1);
+	flip_side_to_move(position);
 
 	// update ep square
 	if (src_pt == WP + COLOR_OFFSET * side_to_move &&
