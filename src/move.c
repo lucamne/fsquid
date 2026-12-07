@@ -25,15 +25,15 @@
 #define MOVE_PROMO_PT_SHIFT 22
 #define MOVE_CASTLE_TYPE_SHIFT 26
 #define MOVE_NEED_SAFETY_CHECK_SHIFT 30
-static const U64 MOVE_SRC = 0x3fu << MOVE_SRC_SHIFT;
-static const U64 MOVE_DEST = 0x3fu << MOVE_DEST_SHIFT;
-static const U64 MOVE_SRC_PT = 0xfu << MOVE_SRC_PT_SHIFT;
-static const U64 MOVE_IS_CAP = 0x1u << MOVE_IS_CAP_SHIFT;
-static const U64 MOVE_CAP_PT = 0xfu << MOVE_CAP_PT_SHIFT;
-static const U64 MOVE_IS_PROMO = 0x1u << MOVE_IS_PROMO_SHIFT;
-static const U64 MOVE_PROMO_PT = 0xfu << MOVE_PROMO_PT_SHIFT;
-static const U64 MOVE_CASTLE_TYPE = 0xfu << MOVE_CASTLE_TYPE_SHIFT;
-static const U64 MOVE_NEED_SAFETY_CHECK = 0x1u << MOVE_NEED_SAFETY_CHECK_SHIFT;
+static const U32 MOVE_SRC = 0x3fu << MOVE_SRC_SHIFT;
+static const U32 MOVE_DEST = 0x3fu << MOVE_DEST_SHIFT;
+static const U32 MOVE_SRC_PT = 0xfu << MOVE_SRC_PT_SHIFT;
+static const U32 MOVE_IS_CAP = 0x1u << MOVE_IS_CAP_SHIFT;
+static const U32 MOVE_CAP_PT = 0xfu << MOVE_CAP_PT_SHIFT;
+static const U32 MOVE_IS_PROMO = 0x1u << MOVE_IS_PROMO_SHIFT;
+static const U32 MOVE_PROMO_PT = 0xfu << MOVE_PROMO_PT_SHIFT;
+static const U32 MOVE_CASTLE_TYPE = 0xfu << MOVE_CASTLE_TYPE_SHIFT;
+static const U32 MOVE_NEED_SAFETY_CHECK = 0x1u << MOVE_NEED_SAFETY_CHECK_SHIFT;
 
 // indexed by square, & the output of updater[src] and updater[dest] to
 // position->state_field to update castle rights
@@ -95,39 +95,39 @@ static int is_valid_castle_type(unsigned int castle_type) {
 }
 
 /* packed move getters */
-static U64 get_move_src(Move m) {
+static U32 get_move_src(Move m) {
 	return (m & MOVE_SRC) >> MOVE_SRC_SHIFT;
 }
 
-static U64 get_move_dest(Move m) {
+static U32 get_move_dest(Move m) {
 	return (m & MOVE_DEST) >> MOVE_DEST_SHIFT;
 }
 
-static U64 get_move_src_pt(Move m) {
+static U32 get_move_src_pt(Move m) {
 	return (m & MOVE_SRC_PT) >> MOVE_SRC_PT_SHIFT;
 }
 
-static U64 get_move_promo_pt(Move m) {
+static U32 get_move_promo_pt(Move m) {
 	return (m & MOVE_PROMO_PT) >> MOVE_PROMO_PT_SHIFT;
 }
 
-static U64 get_move_is_promo(Move m) {
+static U32 get_move_is_promo(Move m) {
 	return !!(m & MOVE_IS_PROMO);
 }
 
-static U64 get_move_is_capture(Move m) {
+static U32 get_move_is_capture(Move m) {
 	return !!(m & MOVE_IS_CAP);
 }
 
-static U64 get_move_cap_pt(Move m) {
+static U32 get_move_cap_pt(Move m) {
 	return (m & MOVE_CAP_PT) >> MOVE_CAP_PT_SHIFT;
 }
 
-static U64 get_move_need_safety_check(Move m) {
+static U32 get_move_need_safety_check(Move m) {
 	return (m & MOVE_NEED_SAFETY_CHECK) >> MOVE_NEED_SAFETY_CHECK_SHIFT;
 }
 
-static U64 get_move_castle_type(Move m) {
+static U32 get_move_castle_type(Move m) {
 	return (m & MOVE_CASTLE_TYPE) >> MOVE_CASTLE_TYPE_SHIFT;
 }
 
@@ -135,56 +135,56 @@ static U64 get_move_castle_type(Move m) {
 static void set_move_src(Move* m, int square) {
 	ASSERT(m);
 	ASSERT(is_valid_square(square));
-	*m = (*m & ~MOVE_SRC) | ((U64)square << MOVE_SRC_SHIFT);
+	*m = (*m & ~MOVE_SRC) | ((U32)square << MOVE_SRC_SHIFT);
 }
 
 static void set_move_dest(Move* m, int square) {
 	ASSERT(m);
 	ASSERT(is_valid_square(square));
-	*m = (*m & ~MOVE_DEST) | ((U64)square << MOVE_DEST_SHIFT);
+	*m = (*m & ~MOVE_DEST) | ((U32)square << MOVE_DEST_SHIFT);
 }
 
 static void set_move_src_pt(Move* m, Piece_Type pt) {
 	ASSERT(m);
 	ASSERT(is_valid_pt(pt));
-	*m = (*m & ~MOVE_SRC_PT) | ((U64)pt << MOVE_SRC_PT_SHIFT);
+	*m = (*m & ~MOVE_SRC_PT) | ((U32)pt << MOVE_SRC_PT_SHIFT);
 }
 
 static void set_move_is_capture_value(Move* m, int v) {
 	ASSERT(m);
 	ASSERT(v == 0 || v == 1);
-	*m |= (U64)v << MOVE_IS_CAP_SHIFT;
+	*m |= (U32)v << MOVE_IS_CAP_SHIFT;
 }
 
 static void set_move_cap_pt(Move* m, Piece_Type pt) {
 	ASSERT(m);
 	ASSERT(is_valid_pt(pt));
-	*m = (*m & ~MOVE_CAP_PT) | ((U64)pt << MOVE_CAP_PT_SHIFT);
+	*m = (*m & ~MOVE_CAP_PT) | ((U32)pt << MOVE_CAP_PT_SHIFT);
 }
 
 static void set_move_is_promo_value(Move* m, int v) {
 	ASSERT(m);
 	ASSERT(v == 0 || v == 1);
-	*m |= (U64)v << MOVE_IS_PROMO_SHIFT;
+	*m |= (U32)v << MOVE_IS_PROMO_SHIFT;
 }
 
 static void set_move_promo_pt(Move* m, Piece_Type pt) {
 	ASSERT(m);
 	ASSERT(is_valid_pt(pt));
-	*m = (*m & ~MOVE_PROMO_PT) | ((U64)pt << MOVE_PROMO_PT_SHIFT);
+	*m = (*m & ~MOVE_PROMO_PT) | ((U32)pt << MOVE_PROMO_PT_SHIFT);
 }
 
 static void set_move_castle_type(Move* m, unsigned int castle_type) {
 	ASSERT(m);
 	ASSERT(is_valid_castle_type(castle_type));
 	*m = (*m & ~MOVE_CASTLE_TYPE) | 
-		((U64)castle_type << MOVE_CASTLE_TYPE_SHIFT);
+		((U32)castle_type << MOVE_CASTLE_TYPE_SHIFT);
 }
 
 static void set_move_need_safety_check(Move* m, int nsc) {
 	ASSERT(m);
 	ASSERT(nsc == 1 || nsc == 0);
-	*m |= (U64)nsc << MOVE_NEED_SAFETY_CHECK_SHIFT;
+	*m |= (U32)nsc << MOVE_NEED_SAFETY_CHECK_SHIFT;
 }
 
 /*

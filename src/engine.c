@@ -12,6 +12,7 @@
 #define ASSERT(x) assert((x))
 
 typedef uint64_t U64, Bitboard, Bitfield, Hash;
+typedef uint32_t U32;
 
 #ifdef WINDOWS
 #define NOINLINE __declspec(noinline)
@@ -63,7 +64,7 @@ typedef struct {
 	Hash hash;                     // hash of position
 } Position;
 
-typedef U64 Move;                      // internal move encoding
+typedef U32 Move;                      // internal move encoding
 // bitfield of move information
 //
 // bits		| data
