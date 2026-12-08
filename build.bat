@@ -28,7 +28,7 @@ if "%RELEASE%"=="1" (
     echo Building release
 
 ) else if "%PROFILE%"=="1" (
-    set CFLAGS=%CFLAGS% /Zi /DNDEBUG /O2
+    set CFLAGS=%CFLAGS% /Zi /DNDEBUG /O2 /DPROFILE
     echo Building profiling
 
 ) else (

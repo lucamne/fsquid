@@ -11,10 +11,18 @@
  *======================================================================*/
 #define ASSERT(x) assert((x))
 
-typedef uint64_t U64, Bitboard, Bitfield, Hash;
+typedef uint64_t U64, Bitboard, Hash;
+typedef uint32_t U32;
+typedef unsigned char u8;
 
+#ifdef PROFILE
 #ifdef WINDOWS
 #define NOINLINE __declspec(noinline)
+#else
+#define NOINLINE
+#endif
+#else
+#define NOINLINE
 #endif
 
 #define NUM_SQUARES 64
@@ -29,41 +37,28 @@ typedef uint64_t U64, Bitboard, Bitfield, Hash;
 typedef enum {WP = 0, WN, WB, WR, WQ, WK, BP, BN, BB, BR, BQ, BK} Piece_Type;
 
 // position info
-// TODO decide on encoding or raw variables
+// square mapping reference is provided in square_mapping.xlsx
 typedef struct {
-	// piece bitboards
-	// square mapping reference is provided in square_mapping.xlsx
-	Bitboard piece_boards[NUM_PIECE_TYPES];	
+	Bitboard piece_boards[NUM_PIECE_TYPES];  // piece locations
+	Bitboard color_boards[NUM_COLORS];       // union of white/black locations
+	Bitboard occupied_board;                 // union of all locations
 
-	/* Incrementally Updated on Make/Unmake Move */
-	unsigned int side_to_move;
-	int fullmoves;
-	Bitboard color_boards[NUM_COLORS];
-	Bitboard occupied_board;       // all occupied squares (white | black)
+	unsigned char ep_act;                    // is en passant square active
+	unsigned char ep_sqr;                    // en passant square
+	unsigned char castle_rights;             // who can castle and where (bitfield)
+	unsigned char halfmoves;
+	unsigned char side_to_move;
+
+	int fullmoves; 
+	Hash hash;
 	
-	/* Set and Copied on Make/Unmake Move */
-	Bitfield state_field;
-	// bitfield of auxilary position information
-	//
-	// bits		| data
-	// ---------------------------------------------
-	// 0		= is en passant inactive
-	// 1-6		= en passant square
-	// 7		= White kingside castle
-	// 8		= White queenside castle
-	// 9		= Black kingside castle
-	// 10		= Black queenside castle
-	// 11-18	= halfmove clock
-
 	// piece square values, updated incrementally during make_move()
 	int psq_mg;
 	int psq_eg;
 	int gamephase;
-
-	Hash hash;                     // hash of position
 } Position;
 
-typedef U64 Move;                      // internal move encoding
+typedef U32 Move;                      // internal move encoding
 // bitfield of move information
 //
 // bits		| data
@@ -77,7 +72,6 @@ typedef U64 Move;                      // internal move encoding
 // 22-25	= promotion piece type
 // 26-29 	= castle type
 // 30		= need safety check
-// 31-49	= position state field
 
 // transposition table entry node type
 typedef enum {
@@ -198,7 +192,8 @@ int init_engine(void) {
 	// init transposition table
 	ASSERT(!GLOBAL.tt);
 	GLOBAL.tt = NULL;
-	init_tt(12000000);
+	init_tt(75000000);
+	// init_tt(1);
 
 	const char* start_fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 	if (load_position(start_fen)) return 1;

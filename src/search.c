@@ -20,11 +20,11 @@ static int quiesce(
 		int alpha, 
 		int beta) {
 
-	ASSERT(pos);
+	VALIDATE(pos);
 
 	// get starting eval and assume there is a move
 	// that does not make the position worse allowing early cutoffs
-	int stand_pat = eval(pos);
+	int stand_pat = psq_eval(pos);
 	if (stand_pat >= beta) return stand_pat;
 	if (stand_pat > alpha) alpha = stand_pat;
 
@@ -55,6 +55,7 @@ static int ab_nega(
 		History* hist) {
 
 	ASSERT(pv);
+	VALIDATE(pos);
 
 	// check for halt command
 	if (GLOBAL.HALT) return alpha;
@@ -65,7 +66,7 @@ static int ab_nega(
 	const Move* best_move = NULL;
 
 	// check for draw by repetition
-	int halfmoves = (int)get_halfmoves(pos);
+	int halfmoves = pos->halfmoves;
 	int hcount = hist->num_positions;
 	for (int i = hcount - 4; i >= 0 && hcount - i <= halfmoves; i-=2) {
 		if (hist->positions[i] == pos->hash) return 0;
@@ -115,9 +116,14 @@ static int ab_nega(
 			}
 		}
 	}
-
+	// if (!depth) return quiesce(pos, alpha, beta);
 	// evaluate at depth == 0
-	if (!depth) return quiesce(pos, alpha, beta);
+	if (!depth) {
+		int qscore = quiesce(pos, alpha, beta);
+		if (qscore > alpha && qscore < beta)
+			qscore += king_safety(pos);
+		return qscore;
+	}
 
 	// probable draw if 100 moves with no captures or pawn advances
 	// need to check that position is not mate first
@@ -178,7 +184,7 @@ static int ab_nega(
 	}
 
 	if (best_move)  tt_add(pos->hash, PV_NODE, depth, alpha, *best_move);
-	else		tt_add(pos->hash, ALL_NODE, depth, alpha, 0);
+	else		tt_add(pos->hash, ALL_NODE, depth, alpha, (Move)0);
 
 	return alpha;
 }
@@ -190,7 +196,7 @@ void iterative_ab_search(void) {
 	pos = GLOBAL.pos;
 	if (unlock_position()) return;
 
-	const int ASP_WIN = 40;
+	const int ASP_WIN = 30;
 	int alpha = -INF;
 	int beta = INF;
 	int d = 1;

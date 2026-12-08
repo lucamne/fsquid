@@ -25,53 +25,27 @@
 #define MOVE_PROMO_PT_SHIFT 22
 #define MOVE_CASTLE_TYPE_SHIFT 26
 #define MOVE_NEED_SAFETY_CHECK_SHIFT 30
-#define MOVE_STATE_COPY_SHIFT 31
-static const U64 MOVE_SRC = 0x3fu << MOVE_SRC_SHIFT;
-static const U64 MOVE_DEST = 0x3fu << MOVE_DEST_SHIFT;
-static const U64 MOVE_SRC_PT = 0xfu << MOVE_SRC_PT_SHIFT;
-static const U64 MOVE_IS_CAP = 0x1u << MOVE_IS_CAP_SHIFT;
-static const U64 MOVE_CAP_PT = 0xfu << MOVE_CAP_PT_SHIFT;
-static const U64 MOVE_IS_PROMO = 0x1u << MOVE_IS_PROMO_SHIFT;
-static const U64 MOVE_PROMO_PT = 0xfu << MOVE_PROMO_PT_SHIFT;
-static const U64 MOVE_CASTLE_TYPE = 0xfu << MOVE_CASTLE_TYPE_SHIFT;
-static const U64 MOVE_NEED_SAFETY_CHECK = 0x1u << MOVE_NEED_SAFETY_CHECK_SHIFT;
-static const U64 MOVE_STATE_COPY = 0x7ffffu << MOVE_STATE_COPY_SHIFT;
+static const U32 MOVE_SRC = 0x3fu << MOVE_SRC_SHIFT;
+static const U32 MOVE_DEST = 0x3fu << MOVE_DEST_SHIFT;
+static const U32 MOVE_SRC_PT = 0xfu << MOVE_SRC_PT_SHIFT;
+static const U32 MOVE_IS_CAP = 0x1u << MOVE_IS_CAP_SHIFT;
+static const U32 MOVE_CAP_PT = 0xfu << MOVE_CAP_PT_SHIFT;
+static const U32 MOVE_IS_PROMO = 0x1u << MOVE_IS_PROMO_SHIFT;
+static const U32 MOVE_PROMO_PT = 0xfu << MOVE_PROMO_PT_SHIFT;
+static const U32 MOVE_CASTLE_TYPE = 0xfu << MOVE_CASTLE_TYPE_SHIFT;
+static const U32 MOVE_NEED_SAFETY_CHECK = 0x1u << MOVE_NEED_SAFETY_CHECK_SHIFT;
 
 // indexed by square, & the output of updater[src] and updater[dest] to
 // position->state_field to update castle rights
-static const U64 castle_rights_updater[NUM_SQUARES] = {
-	~((U64)0x2 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x3 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x1 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x8 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0xc << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x4 << POS_WK_CASTLE_SHIFT)};
+static const unsigned int castle_rights_updater[NUM_SQUARES] = {
+	~0x2u, ~0x0u, ~0x0u, ~0x0u, ~0x3u, ~0x0u, ~0x0u, ~0x1u, 
+	~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u,
+	~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u,
+	~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u,
+	~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u,
+	~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u,
+	~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u,
+	~0x8u, ~0x0u, ~0x0u, ~0x0u, ~0xcu, ~0x0u, ~0x0u, ~0x4u};
 
 // passed to pack_move to generate a Move bitfield
 typedef struct {
@@ -97,39 +71,39 @@ static int is_valid_castle_type(unsigned int castle_type) {
 }
 
 /* packed move getters */
-static U64 get_move_src(Move m) {
+static U32 get_move_src(Move m) {
 	return (m & MOVE_SRC) >> MOVE_SRC_SHIFT;
 }
 
-static U64 get_move_dest(Move m) {
+static U32 get_move_dest(Move m) {
 	return (m & MOVE_DEST) >> MOVE_DEST_SHIFT;
 }
 
-static U64 get_move_src_pt(Move m) {
+static U32 get_move_src_pt(Move m) {
 	return (m & MOVE_SRC_PT) >> MOVE_SRC_PT_SHIFT;
 }
 
-static U64 get_move_promo_pt(Move m) {
+static U32 get_move_promo_pt(Move m) {
 	return (m & MOVE_PROMO_PT) >> MOVE_PROMO_PT_SHIFT;
 }
 
-static U64 get_move_is_promo(Move m) {
+static U32 get_move_is_promo(Move m) {
 	return !!(m & MOVE_IS_PROMO);
 }
 
-static U64 get_move_is_capture(Move m) {
+static U32 get_move_is_capture(Move m) {
 	return !!(m & MOVE_IS_CAP);
 }
 
-static U64 get_move_cap_pt(Move m) {
+static U32 get_move_cap_pt(Move m) {
 	return (m & MOVE_CAP_PT) >> MOVE_CAP_PT_SHIFT;
 }
 
-static U64 get_move_need_safety_check(Move m) {
+static U32 get_move_need_safety_check(Move m) {
 	return (m & MOVE_NEED_SAFETY_CHECK) >> MOVE_NEED_SAFETY_CHECK_SHIFT;
 }
 
-static U64 get_move_castle_type(Move m) {
+static U32 get_move_castle_type(Move m) {
 	return (m & MOVE_CASTLE_TYPE) >> MOVE_CASTLE_TYPE_SHIFT;
 }
 
@@ -137,56 +111,56 @@ static U64 get_move_castle_type(Move m) {
 static void set_move_src(Move* m, int square) {
 	ASSERT(m);
 	ASSERT(is_valid_square(square));
-	*m = (*m & ~MOVE_SRC) | ((U64)square << MOVE_SRC_SHIFT);
+	*m = (*m & ~MOVE_SRC) | ((U32)square << MOVE_SRC_SHIFT);
 }
 
 static void set_move_dest(Move* m, int square) {
 	ASSERT(m);
 	ASSERT(is_valid_square(square));
-	*m = (*m & ~MOVE_DEST) | ((U64)square << MOVE_DEST_SHIFT);
+	*m = (*m & ~MOVE_DEST) | ((U32)square << MOVE_DEST_SHIFT);
 }
 
 static void set_move_src_pt(Move* m, Piece_Type pt) {
 	ASSERT(m);
 	ASSERT(is_valid_pt(pt));
-	*m = (*m & ~MOVE_SRC_PT) | ((U64)pt << MOVE_SRC_PT_SHIFT);
+	*m = (*m & ~MOVE_SRC_PT) | ((U32)pt << MOVE_SRC_PT_SHIFT);
 }
 
 static void set_move_is_capture_value(Move* m, int v) {
 	ASSERT(m);
 	ASSERT(v == 0 || v == 1);
-	*m |= (U64)v << MOVE_IS_CAP_SHIFT;
+	*m |= (U32)v << MOVE_IS_CAP_SHIFT;
 }
 
 static void set_move_cap_pt(Move* m, Piece_Type pt) {
 	ASSERT(m);
 	ASSERT(is_valid_pt(pt));
-	*m = (*m & ~MOVE_CAP_PT) | ((U64)pt << MOVE_CAP_PT_SHIFT);
+	*m = (*m & ~MOVE_CAP_PT) | ((U32)pt << MOVE_CAP_PT_SHIFT);
 }
 
 static void set_move_is_promo_value(Move* m, int v) {
 	ASSERT(m);
 	ASSERT(v == 0 || v == 1);
-	*m |= (U64)v << MOVE_IS_PROMO_SHIFT;
+	*m |= (U32)v << MOVE_IS_PROMO_SHIFT;
 }
 
 static void set_move_promo_pt(Move* m, Piece_Type pt) {
 	ASSERT(m);
 	ASSERT(is_valid_pt(pt));
-	*m = (*m & ~MOVE_PROMO_PT) | ((U64)pt << MOVE_PROMO_PT_SHIFT);
+	*m = (*m & ~MOVE_PROMO_PT) | ((U32)pt << MOVE_PROMO_PT_SHIFT);
 }
 
 static void set_move_castle_type(Move* m, unsigned int castle_type) {
 	ASSERT(m);
 	ASSERT(is_valid_castle_type(castle_type));
 	*m = (*m & ~MOVE_CASTLE_TYPE) | 
-		((U64)castle_type << MOVE_CASTLE_TYPE_SHIFT);
+		((U32)castle_type << MOVE_CASTLE_TYPE_SHIFT);
 }
 
 static void set_move_need_safety_check(Move* m, int nsc) {
 	ASSERT(m);
 	ASSERT(nsc == 1 || nsc == 0);
-	*m |= (U64)nsc << MOVE_NEED_SAFETY_CHECK_SHIFT;
+	*m |= (U32)nsc << MOVE_NEED_SAFETY_CHECK_SHIFT;
 }
 
 /*
@@ -261,6 +235,7 @@ static int add_basic_capture(
 		int dest = target_squares[j];
 		Piece_Type cap_pt = get_piece_at_square(position, dest);
 		ASSERT(is_valid_pt(cap_pt));
+		ASSERT((pt < BP && cap_pt >= BP) || (pt >= BP && cap_pt < BP));
 
 		Unpacked_Move unpacked_move = {
 			src,
@@ -284,14 +259,12 @@ static int add_basic_capture(
 // move is assumed to be a quiet move 
 // 	(not promo, not castle)
 static int add_basic_quiet(
-		const Position* position,
 		Move* move_list,
 		Piece_Type pt,
 		int src,
 		Bitboard targets,
 		int need_safety_check) {
 
-	ASSERT(position);
 	ASSERT(move_list);
 	ASSERT(is_valid_pt(pt));
 	ASSERT(is_valid_square(src));
@@ -433,7 +406,7 @@ static int add_ep_capture(
 			position, 
 			dest - NUM_FILES + (2 * NUM_FILES * side_to_move));
 
-	ASSERT(dest == get_ep_square(position));
+	ASSERT(dest == position->ep_sqr);
 	ASSERT(cap_pt == WP || cap_pt == BP);
 
 	Unpacked_Move unpacked_move = {
@@ -613,7 +586,6 @@ static void gen_king_moves(
 			1);
 
 	*num_quiet_moves += add_basic_quiet(
-			position, 
 			quiet_moves + *num_quiet_moves,
 			pt, 
 			src,
@@ -664,7 +636,6 @@ static void gen_tactical_king_moves(
 
 	if (position->piece_boards[pt] & opp_disjoint_targets) {
 		*num_tact_moves += add_basic_quiet(
-				position, 
 				tact_moves + *num_tact_moves,
 				pt, 
 				src,
@@ -724,7 +695,6 @@ static void gen_knight_moves(
 		if (!king_in_check) {
 			Bitboard quiet_targets = targets ^ capture_targets;
 			*num_quiet_moves += add_basic_quiet(
-					position, 
 					quiet_moves + *num_quiet_moves,
 					pt, 
 					src,
@@ -882,8 +852,9 @@ static void gen_pawn_standard_moves(
 	int need_safety_check = king_in_check || king_xrayed;
 
 	// get en passant bit board
-	Bitboard ep_board = (Bitboard)1u * get_ep_active(position);
-	ep_board = ep_board << get_ep_square(position);
+	ASSERT(position->ep_act == !!position->ep_act);
+	Bitboard ep_board = (Bitboard)position->ep_act;
+	ep_board = ep_board << position->ep_sqr;
 
 	// serialize targets into array
 	unsigned int piece_squares[NUM_SQUARES];
@@ -923,7 +894,6 @@ static void gen_pawn_standard_moves(
 			quiet_targets &= ~occupied;
 
 			*num_quiet_moves += add_basic_quiet(
-					position, 
 					quiet_moves + *num_quiet_moves,
 					pt, 
 					src,
@@ -965,8 +935,9 @@ static void gen_pawn_captures(
 	int need_safety_check = king_in_check || king_xrayed;
 
 	// get en passant bit board
-	Bitboard ep_board = (Bitboard)1u * get_ep_active(position);
-	ep_board = ep_board << get_ep_square(position);
+	ASSERT(position->ep_act == !!position->ep_act);
+	Bitboard ep_board = (Bitboard)position->ep_act;
+	ep_board = ep_board << position->ep_sqr;
 
 	// serialize targets into array
 	unsigned int piece_squares[NUM_SQUARES];
@@ -1074,7 +1045,6 @@ static void gen_pawn_start_moves(
 			quiet_targets &= ~occupied;
 
 			*num_quiet_moves += add_basic_quiet(
-					position, 
 					quiet_moves + *num_quiet_moves,
 					pt, 
 					src,
@@ -1315,7 +1285,6 @@ static void gen_sliding_moves(
 			}
 			if (quiet_targets && !king_in_check) {
 				*num_quiet_moves += add_basic_quiet(
-						position, 
 						quiet_moves + *num_quiet_moves, 
 						pt, 
 						src, 
@@ -1493,7 +1462,58 @@ static Bitboard get_xray_targets(const Position* position, int side) {
 	return xrays;
 }
 
+// assign move score
+// can probably be done during generation
+static int move_score(Move m) {
+	// score precedence:
+	// most valuable promotions
+	// most valuable captures
+	// last valuable source piece (if capturing)
+	// most valuable source piece (if not capturing)
+	int score = 0;
+	score += 100 * (int)get_move_is_promo(m) * (int)get_move_promo_pt(m);
+	score += 10 * (int)get_move_is_capture(m) * (int)get_move_cap_pt(m);
+	score += (int)get_move_is_capture(m) * (BK - (int)get_move_src_pt(m));
+	score += (int)!(get_move_is_capture(m)) * (int)get_move_src_pt(m);
+	return score;
+}
+
+
+// sort moves in descending order according to value returned by move_score
+// input start of move list and length
+static void sort_moves(Move* ml, int len) {
+	ASSERT(ml);
+
+	if (len <= 1) return;
+
+	int pivot_val = move_score(ml[0]);
+	int i = 0;
+	int j = len - 1;
+	int crossover = 0;
+
+	while (1) {
+		while (move_score(ml[i]) > pivot_val)
+			i++;
+		while (move_score(ml[j]) < pivot_val)
+			j--;
+		if (i >= j) {
+			crossover = j;
+			break;
+		}
+
+		ASSERT(j >= 0);
+		ASSERT(i < len);
+		Move m = ml[i];
+		ml[i++] = ml[j];
+		ml[j--] = m;
+	}
+
+	sort_moves(ml, crossover + 1);
+	sort_moves(ml + crossover + 1, len - crossover - 1);
+}
+
 // generate pseudo legal moves from position and store in move_list
+// NO move ordering is applied beyond generation order
 // move_list memory should be handled by calller and be adequately large
 // return number of moves in list
 static int gen_pseudo_moves(Move* move_list, const Position* position) {
@@ -1573,6 +1593,7 @@ static int gen_pseudo_moves(Move* move_list, const Position* position) {
 }
 
 // generate pseudo legal TACTICAL moves from position and store in move_list
+// move ordering IS applied to these
 // move_list memory should be handled by calller and be adequately large
 // return number of moves in list
 static int gen_pseudo_tactical_moves(Move* move_list, const Position* position) {
@@ -1625,6 +1646,9 @@ static int gen_pseudo_tactical_moves(Move* move_list, const Position* position) 
 			&num_tact_moves, 
 			opp_disjoint_targets);
 
+	// apply move ordering
+	sort_moves(tact_moves, num_tact_moves);
+
 	memcpy(
 			move_list, 
 			tact_moves, 
@@ -1635,7 +1659,7 @@ static int gen_pseudo_tactical_moves(Move* move_list, const Position* position) 
 // swap source piece from src to dest, handle castling as well
 // could be used to make or unmake move
 // updates lazy eval as well
-static void make_move_update_bitboards(Position* position, Move move) {
+NOINLINE static void make_move_update_bitboards(Position* position, Move move) {
 	const int side_to_move = (int)position->side_to_move;
 	const int src = (int)get_move_src(move);
 	const int dest = (int)get_move_dest(move);
@@ -1746,8 +1770,8 @@ static void make_move_update_bitboards(Position* position, Move move) {
 		ASSERT(is_valid_pt(cap_pt));
 
 		// update capture piece if move is an ep capture
-		if (get_ep_active(position)) {
-			int ep_square = (int)get_ep_square(position);
+		if (position->ep_act) {
+			int ep_square = position->ep_sqr;
 			if (dest == ep_square) {
 				ASSERT(src_pt == (int)(WP + COLOR_OFFSET * 
 							side_to_move));
@@ -1771,6 +1795,35 @@ static void make_move_update_bitboards(Position* position, Move move) {
 	}
 	position->occupied_board = position->color_boards[WHITE] | 
 		position->color_boards[BLACK];
+
+	// catch some nasty bugs
+	ASSERT(position->color_boards[0] == (position->piece_boards[WP] |
+				position->piece_boards[WN] |
+				position->piece_boards[WB] |
+				position->piece_boards[WR] |
+				position->piece_boards[WQ] |
+				position->piece_boards[WK]
+				));
+	ASSERT(position->color_boards[1] == (position->piece_boards[BP] |
+				position->piece_boards[BN] |
+				position->piece_boards[BB] |
+				position->piece_boards[BR] |
+				position->piece_boards[BQ] |
+				position->piece_boards[BK]
+				));
+	ASSERT(position->occupied_board == (position->piece_boards[WP] |
+				position->piece_boards[WN] |
+				position->piece_boards[WB] |
+				position->piece_boards[WR] |
+				position->piece_boards[WQ] |
+				position->piece_boards[WK] |
+				position->piece_boards[BP] |
+				position->piece_boards[BN] |
+				position->piece_boards[BB] |
+				position->piece_boards[BR] |
+				position->piece_boards[BQ] |
+				position->piece_boards[BK]
+				));
 }
 
 // return 1 if square is attacked by side, 0 if not
@@ -1905,7 +1958,7 @@ static int is_square_attacked(const Position* position, int square, int side) {
 
 // Apply move to position
 // Return 0 on move applied, 1 on move is not legal (king in check)
-static int make_move(Position* position, Move move) {
+NOINLINE static int make_move(Position* position, Move move) {
 	ASSERT(position);
 
 	Piece_Type src_pt = get_move_src_pt(move);
@@ -1989,23 +2042,25 @@ static int make_move(Position* position, Move move) {
 	// update ep square
 	if (src_pt == WP + COLOR_OFFSET * side_to_move &&
 			dest - (src - 4 * NUM_FILES * side_to_move) == 2 * NUM_FILES) {
-		set_ep_active(position);
-		set_ep_square(position, dest - NUM_FILES + (2 * NUM_FILES * side_to_move));
+		position->ep_act = 1u;
+		position->ep_sqr = (unsigned char)(dest - NUM_FILES + (2 * NUM_FILES * side_to_move));
 	} else {
-		clear_ep_active(position);
+		position->ep_act = 0u;
 	}
 
 	// update castle rights
-	position->state_field &= castle_rights_updater[src] & castle_rights_updater[dest];
+	position->castle_rights &= castle_rights_updater[src] & castle_rights_updater[dest];
 
 	// update halfmoves
 	if (get_move_is_capture(move) || src_pt == WP + COLOR_OFFSET * side_to_move)
-		set_halfmoves(position, 0);
+		position->halfmoves = 0;
 	else
-		set_halfmoves(position, (int)get_halfmoves(position) + 1);
+		position->halfmoves++;
 
 	// add updated state to hash
 	hash_state(position);
+
+	VALIDATE(position);
 	return 0;
 }
 
@@ -2033,7 +2088,7 @@ static void move_to_amove(AMove am, Move m) {
 	am[1] = (char)sq_to_rank(src) + '1';
 	am[2] = (char)sq_to_file(dest) + 'a';
 	am[3] = (char)sq_to_rank(dest) + '1';
-	
+
 	if (get_move_is_promo(m)) {
 		char c;
 		switch(get_move_promo_pt(m)) {
