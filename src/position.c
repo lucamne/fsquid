@@ -35,10 +35,6 @@ static int is_valid_pt(Piece_Type pt) { return pt >= WP && pt <= BK; }
 
 #ifndef NDEBUG
 #define VALIDATE(x) validate_position((x));
-#else
-#define VALIDATE(x) ;
-#endif
-
 static int validate_position(Position* p) {
 	ASSERT(p);
 	const Bitboard* pb = p->piece_boards;
@@ -52,6 +48,9 @@ static int validate_position(Position* p) {
 	ASSERT(p->castle_rights >= 0u && p->castle_rights <= 0xfu);
 	return 0;
 }
+#else
+#define VALIDATE(x) ;
+#endif
 
 // convert rank and file to square
 static int rf_to_sq(int rank, int file) { 
