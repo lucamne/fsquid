@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <time.h>
+#include <threads.h>
 
 #define STARTING_FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
@@ -97,10 +98,13 @@ static double search_to_depth_test(int v)
 		if (v)
 			printf("fen %s\n", pos_f[i]);
 
+		struct timespec ts;
+		ts.tv_sec = 0;
+		ts.tv_nsec = 1000000;
 		clock_t t1 = clock();
 		search_async();
 		while (query_info().depth <= depth_goal)
-			;
+			thrd_sleep(&ts,NULL);
 		stop_search();
 		double secs = (double)(clock() - t1) / (double)CLOCKS_PER_SEC;
 		total_secs += secs;
@@ -195,21 +199,21 @@ int main(int argc, char **argv)
 	// hash_test();
 	// perft_test(0);
 	search_to_depth_test(1);
-	search_nps_test(1);
+	// search_nps_test(1);
 
-	// return 0;
+	return 0;
 
 	/*
-	int res[20];
-	for (int i = 0; i < 20; i++) {
-		printf("***Run %i***\n", i + 1);
-		res[i] = search_nps_test(0);
-	}
+	   int res[20];
+	   for (int i = 0; i < 20; i++) {
+	   printf("***Run %i***\n", i + 1);
+	   res[i] = search_nps_test(0);
+	   }
 
-	for (int i = 0; i < 20; i++) {
-		printf("%i\n", res[i]);
-	}
-	*/
+	   for (int i = 0; i < 20; i++) {
+	   printf("%i\n", res[i]);
+	   }
+	   */
 
 	// test game loop!!! yayyyyy
 	while (1)

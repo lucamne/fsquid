@@ -196,7 +196,7 @@ void iterative_ab_search(void) {
 	pos = GLOBAL.pos;
 	if (unlock_position()) return;
 
-	const int ASP_WIN = 40;
+	const int ASP_WIN = 30;
 	int alpha = -INF;
 	int beta = INF;
 	int d = 1;

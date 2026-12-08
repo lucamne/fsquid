@@ -1958,7 +1958,7 @@ static int is_square_attacked(const Position* position, int square, int side) {
 
 // Apply move to position
 // Return 0 on move applied, 1 on move is not legal (king in check)
-static int make_move(Position* position, Move move) {
+NOINLINE static int make_move(Position* position, Move move) {
 	ASSERT(position);
 
 	Piece_Type src_pt = get_move_src_pt(move);

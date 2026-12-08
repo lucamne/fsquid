@@ -15,8 +15,14 @@ typedef uint64_t U64, Bitboard, Hash;
 typedef uint32_t U32;
 typedef unsigned char u8;
 
+#ifdef PROFILE
 #ifdef WINDOWS
 #define NOINLINE __declspec(noinline)
+#else
+#define NOINLINE
+#endif
+#else
+#define NOINLINE
 #endif
 
 #define NUM_SQUARES 64
@@ -41,7 +47,7 @@ typedef struct {
 	unsigned char ep_sqr;                    // en passant square
 	unsigned char castle_rights;             // who can castle and where (bitfield)
 	unsigned char halfmoves;
-	unsigned int side_to_move;
+	unsigned char side_to_move;
 
 	int fullmoves; 
 	Hash hash;
