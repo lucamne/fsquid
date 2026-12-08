@@ -37,39 +37,15 @@ static const U32 MOVE_NEED_SAFETY_CHECK = 0x1u << MOVE_NEED_SAFETY_CHECK_SHIFT;
 
 // indexed by square, & the output of updater[src] and updater[dest] to
 // position->state_field to update castle rights
-static const U64 castle_rights_updater[NUM_SQUARES] = {
-	~((U64)0x2 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x3 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x1 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x8 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0xc << POS_WK_CASTLE_SHIFT), ~((U64)0x0 << POS_WK_CASTLE_SHIFT),
-	~((U64)0x0 << POS_WK_CASTLE_SHIFT), ~((U64)0x4 << POS_WK_CASTLE_SHIFT)};
+static const unsigned int castle_rights_updater[NUM_SQUARES] = {
+	~0x2u, ~0x0u, ~0x0u, ~0x0u, ~0x3u, ~0x0u, ~0x0u, ~0x1u, 
+	~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u,
+	~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u,
+	~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u,
+	~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u,
+	~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u,
+	~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u, ~0x0u,
+	~0x8u, ~0x0u, ~0x0u, ~0x0u, ~0xcu, ~0x0u, ~0x0u, ~0x4u};
 
 // passed to pack_move to generate a Move bitfield
 typedef struct {
@@ -430,7 +406,7 @@ static int add_ep_capture(
 			position, 
 			dest - NUM_FILES + (2 * NUM_FILES * side_to_move));
 
-	ASSERT(dest == get_ep_square(position));
+	ASSERT(dest == position->ep_sqr);
 	ASSERT(cap_pt == WP || cap_pt == BP);
 
 	Unpacked_Move unpacked_move = {
@@ -876,8 +852,9 @@ static void gen_pawn_standard_moves(
 	int need_safety_check = king_in_check || king_xrayed;
 
 	// get en passant bit board
-	Bitboard ep_board = (Bitboard)1u * get_ep_active(position);
-	ep_board = ep_board << get_ep_square(position);
+	ASSERT(position->ep_act == !!position->ep_act);
+	Bitboard ep_board = (Bitboard)position->ep_act;
+	ep_board = ep_board << position->ep_sqr;
 
 	// serialize targets into array
 	unsigned int piece_squares[NUM_SQUARES];
@@ -958,8 +935,9 @@ static void gen_pawn_captures(
 	int need_safety_check = king_in_check || king_xrayed;
 
 	// get en passant bit board
-	Bitboard ep_board = (Bitboard)1u * get_ep_active(position);
-	ep_board = ep_board << get_ep_square(position);
+	ASSERT(position->ep_act == !!position->ep_act);
+	Bitboard ep_board = (Bitboard)position->ep_act;
+	ep_board = ep_board << position->ep_sqr;
 
 	// serialize targets into array
 	unsigned int piece_squares[NUM_SQUARES];
@@ -1792,8 +1770,8 @@ NOINLINE static void make_move_update_bitboards(Position* position, Move move) {
 		ASSERT(is_valid_pt(cap_pt));
 
 		// update capture piece if move is an ep capture
-		if (get_ep_active(position)) {
-			int ep_square = (int)get_ep_square(position);
+		if (position->ep_act) {
+			int ep_square = position->ep_sqr;
 			if (dest == ep_square) {
 				ASSERT(src_pt == (int)(WP + COLOR_OFFSET * 
 							side_to_move));
@@ -2064,23 +2042,25 @@ static int make_move(Position* position, Move move) {
 	// update ep square
 	if (src_pt == WP + COLOR_OFFSET * side_to_move &&
 			dest - (src - 4 * NUM_FILES * side_to_move) == 2 * NUM_FILES) {
-		set_ep_active(position);
-		set_ep_square(position, dest - NUM_FILES + (2 * NUM_FILES * side_to_move));
+		position->ep_act = 1u;
+		position->ep_sqr = (unsigned char)(dest - NUM_FILES + (2 * NUM_FILES * side_to_move));
 	} else {
-		clear_ep_active(position);
+		position->ep_act = 0u;
 	}
 
 	// update castle rights
-	position->state_field &= castle_rights_updater[src] & castle_rights_updater[dest];
+	position->castle_rights &= castle_rights_updater[src] & castle_rights_updater[dest];
 
 	// update halfmoves
 	if (get_move_is_capture(move) || src_pt == WP + COLOR_OFFSET * side_to_move)
-		set_halfmoves(position, 0);
+		position->halfmoves = 0;
 	else
-		set_halfmoves(position, (int)get_halfmoves(position) + 1);
+		position->halfmoves++;
 
 	// add updated state to hash
 	hash_state(position);
+
+	VALIDATE(position);
 	return 0;
 }
 

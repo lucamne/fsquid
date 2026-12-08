@@ -179,7 +179,7 @@ int main(int argc, char** argv) {
 	init_engine();
 	// hash_test();
 	// perft_test(0);
-	// search_test(1);
+	// search_to_depth_test(1);
 	search_nps_test(1);
 
 	return 0;
