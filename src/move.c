@@ -2059,6 +2059,8 @@ static int make_move(Position* position, Move move) {
 
 	// add updated state to hash
 	hash_state(position);
+
+	VALIDATE(position);
 	return 0;
 }
 

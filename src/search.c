@@ -20,7 +20,7 @@ static int quiesce(
 		int alpha, 
 		int beta) {
 
-	ASSERT(pos);
+	VALIDATE(pos);
 
 	// get starting eval and assume there is a move
 	// that does not make the position worse allowing early cutoffs
@@ -55,6 +55,7 @@ static int ab_nega(
 		History* hist) {
 
 	ASSERT(pv);
+	VALIDATE(pos);
 
 	// check for halt command
 	if (GLOBAL.HALT) return alpha;

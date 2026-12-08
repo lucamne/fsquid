@@ -32,7 +32,26 @@ static const int SQUARE_TO_FILE[NUM_SQUARES] = {
 // used in ASSERT checks
 static int is_valid_square(int square) { return square >= 0 && square <= 63; }
 static int is_valid_pt(Piece_Type pt) { return pt >= WP && pt <= BK; }
-// TODO more position validation
+
+#ifndef NDEBUG
+#define VALIDATE(x) validate_position((x));
+#else
+#define VALIDATE(x) ;
+#endif
+
+static int validate_position(Position* p) {
+	ASSERT(p);
+	const Bitboard* pb = p->piece_boards;
+	ASSERT(pb[WK]);
+	ASSERT(pb[BK]);
+	ASSERT((pb[WP] | pb[WN] | pb[WB] | pb[WR] | pb[WQ] | pb[WK]) == p->color_boards[0]);
+	ASSERT((pb[BP] | pb[BN] | pb[BB] | pb[BR] | pb[BQ] | pb[BK]) == p->color_boards[1]);
+	ASSERT((p->color_boards[0] | p->color_boards[1]) == p->occupied_board);
+	ASSERT(p->ep_act == !!p->ep_act);
+	ASSERT(is_valid_square(p->ep_sqr));
+	ASSERT(p->castle_rights >= 0u && p->castle_rights <= 0xfu);
+	return 0;
+}
 
 // convert rank and file to square
 static int rf_to_sq(int rank, int file) { 
@@ -278,6 +297,8 @@ static int load_position_from_fen(Position* pos, const char* fen) {
 	pos->color_boards[BLACK] = black_pieces;
 	pos->occupied_board = white_pieces | black_pieces;
 	hash_state(pos);
+
+	VALIDATE(pos);
 	return 0;
 }
 
