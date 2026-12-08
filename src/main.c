@@ -28,8 +28,9 @@
 // benchmark search nps
 // return total nodes per second
 // pass 1 for verbose output, 0 for minimal
-static int search_nps_test(int v) {
-	const char* pos_f[NUM_TEST_POSITIONS] = {
+static int search_nps_test(int v)
+{
+	const char *pos_f[NUM_TEST_POSITIONS] = {
 		PRFT1_F,
 		PRFT2_F,
 		PRFT3_F,
@@ -43,23 +44,26 @@ static int search_nps_test(int v) {
 
 	long long total_nodes = 0;
 	const double search_time = 2.0;
-	for (int i = 0; i < NUM_TEST_POSITIONS; i++) {
+	for (int i = 0; i < NUM_TEST_POSITIONS; i++)
+	{
 		load_position(pos_f[i]);
-			printf("--Position %i--\n", i);
+		printf("--Position %i--\n", i);
 		if (v)
 			printf("fen %s\n", pos_f[i]);
 
 		clock_t t1 = clock();
 		search_async();
-		while (((double)(clock() - t1) / (double)CLOCKS_PER_SEC) < search_time);
+		while (((double)(clock() - t1) / (double)CLOCKS_PER_SEC) < search_time)
+			;
 		stop_search();
 
 		double secs = (double)(clock() - t1) / (double)CLOCKS_PER_SEC;
 		Search_Info si = query_info();
 		total_nodes += si.nodes;
-		if (v) {
+		if (v)
+		{
 			printf("nodes %llu\n", si.nodes);
-			printf("nps %i\n", (int)((double)si.nodes / secs) );
+			printf("nps %i\n", (int)((double)si.nodes / secs));
 		}
 	}
 	int nps = (int)((double)total_nodes / (search_time * NUM_TEST_POSITIONS));
@@ -72,8 +76,9 @@ static int search_nps_test(int v) {
 // benchmark search time to depth
 // pass 1 for verbose output, 0 for minimal
 // return total search time
-static double search_to_depth_test(int v) {
-	const char* pos_f[NUM_TEST_POSITIONS] = {
+static double search_to_depth_test(int v)
+{
+	const char *pos_f[NUM_TEST_POSITIONS] = {
 		PRFT1_F,
 		PRFT2_F,
 		PRFT3_F,
@@ -85,20 +90,23 @@ static double search_to_depth_test(int v) {
 	printf(">Benchmarking search to depth...\n");
 	const int depth_goal = 9;
 	double total_secs = 0.0;
-	for (int i = 0; i < NUM_TEST_POSITIONS; i++) {
+	for (int i = 0; i < NUM_TEST_POSITIONS; i++)
+	{
 		load_position(pos_f[i]);
-			printf("--Position %i--\n", i);
+		printf("--Position %i--\n", i);
 		if (v)
 			printf("fen %s\n", pos_f[i]);
 
 		clock_t t1 = clock();
 		search_async();
-		while (query_info().depth <= depth_goal);
+		while (query_info().depth <= depth_goal)
+			;
 		stop_search();
 		double secs = (double)(clock() - t1) / (double)CLOCKS_PER_SEC;
 		total_secs += secs;
 
-		if (v) {
+		if (v)
+		{
 			printf("depth %i searched in %fs\n", depth_goal, secs);
 		}
 	}
@@ -106,10 +114,11 @@ static double search_to_depth_test(int v) {
 	return total_secs;
 }
 
-// benchmark move generation 
+// benchmark move generation
 // pass 1 for verbose output, 0 for minimal
-static void perft_test(int v) {
-	const char* perft_f[NUM_TEST_POSITIONS] = {
+static void perft_test(int v)
+{
+	const char *perft_f[NUM_TEST_POSITIONS] = {
 		PRFT1_F,
 		PRFT2_F,
 		PRFT3_F,
@@ -138,7 +147,8 @@ static void perft_test(int v) {
 
 	double total_secs = 0;
 	long long total_nodes = 0;
-	for (int i = 0; i < NUM_TEST_POSITIONS; i++) {
+	for (int i = 0; i < NUM_TEST_POSITIONS; i++)
+	{
 		printf("--Position %i--\n", i);
 		load_position(perft_f[i]);
 
@@ -151,7 +161,8 @@ static void perft_test(int v) {
 		total_secs += secs;
 		int nps = (int)((double)nodes / secs);
 
-		if (nodes != perft_r[i]) {
+		if (nodes != perft_r[i])
+		{
 			printf("PERFT FAILED!!\n");
 			printf("fen %s\n", perft_f[i]);
 			printf("depth %d\n", perft_d[i]);
@@ -159,14 +170,17 @@ static void perft_test(int v) {
 			printf("nodes found %lli\n\n", nodes);
 			printf("nps %i\n", nps);
 			break;
-		} else if (v) {
+		}
+		else if (v)
+		{
 			printf("fen %s\n", perft_f[i]);
 			printf("depth %i\n", perft_d[i]);
 			printf("nodes %lli\n", nodes);
 			printf("nps %i\n", nps);
 		}
 
-		if (i == NUM_TEST_POSITIONS - 1) {
+		if (i == NUM_TEST_POSITIONS - 1)
+		{
 			nps = (int)((double)total_nodes / total_secs);
 			printf("PERFT PASSED!!\n");
 			printf("total nodes %lli\n", total_nodes);
@@ -175,12 +189,13 @@ static void perft_test(int v) {
 	}
 }
 
-int main(int argc, char** argv) {
+int main(int argc, char **argv)
+{
 	init_engine();
 	// hash_test();
 	// perft_test(0);
-	// search_test(1);
-	search_nps_test(1);
+	// search_to_depth_test(1);
+	// search_nps_test(1);
 
 	return 0;
 
@@ -196,51 +211,54 @@ int main(int argc, char** argv) {
 	}
 	*/
 
-	
 	// test game loop!!! yayyyyy
-	while (1) {
-	char fen[500];
-	gets(fen);
+	while (1)
+	{
+		char fen[500];
+		gets(fen);
 
-	load_position(fen);
+		load_position(fen);
 
+		int ms;
+		char disc;
+		scanf("%i%c", &ms, &disc);
 
-	int ms;
-	char disc;
-	scanf("%i%c", &ms, &disc);
+		search_async();
+		clock_t t1 = clock();
+		clock_t interval = t1;
 
-	search_async();
-	clock_t t1 = clock();
-	clock_t interval = t1;
+		while (1)
+		{
+			clock_t t2 = clock();
+			double secs = (double)(t2 - t1) / (double)CLOCKS_PER_SEC;
+			if (secs * 1000.0 > ms)
+				break;
+			if ((double)(t2 - interval) / (double)CLOCKS_PER_SEC * 1000.0 > 500)
+			{
+				interval = t2;
+				Search_Info si = query_info();
+				printf("depth %i score %i nodes %llu nps %i ", si.depth, si.score, si.nodes, (int)(si.nodes / secs));
 
-	while (1) {
+				printf("pv ");
+				for (int i = 0; i < si.pvc; i++)
+				{
+					printf("%s ", si.pv[i]);
+				}
+				printf("\n");
+			}
+		}
+		stop_search();
+
 		clock_t t2 = clock();
 		double secs = (double)(t2 - t1) / (double)CLOCKS_PER_SEC;
-		if (secs * 1000.0 > ms) 
-			break;
-		if ((double)(t2 - interval) / (double)CLOCKS_PER_SEC * 1000.0 > 500) {
-			interval = t2;
-			Search_Info si = query_info();
-			printf("depth %i score %i nodes %llu nps %i ", si.depth, si.score, si.nodes, (int)(si.nodes / secs));
+		Search_Info si = query_info();
+		printf("depth %i score %i nodes %llu nps %i ", si.depth, si.score, si.nodes, (int)(si.nodes / secs));
 
-			printf("pv ");
-			for (int i = 0; i < si.pvc; i++) {
-				printf("%s ", si.pv[i]);
-			}
-			printf("\n");
+		printf("pv ");
+		for (int i = 0; i < si.pvc; i++)
+		{
+			printf("%s ", si.pv[i]);
 		}
-	}
-	stop_search();
-
-	clock_t t2 = clock();
-	double secs = (double)(t2 - t1) / (double)CLOCKS_PER_SEC;
-	Search_Info si = query_info();
-	printf("depth %i score %i nodes %llu nps %i ", si.depth, si.score, si.nodes, (int)(si.nodes / secs));
-
-	printf("pv ");
-	for (int i = 0; i < si.pvc; i++) {
-		printf("%s ", si.pv[i]);
-	}
-	printf("\n");
+		printf("\n");
 	}
 }
