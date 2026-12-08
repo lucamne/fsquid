@@ -120,7 +120,8 @@ static double search_to_depth_test(int v)
 
 // benchmark move generation
 // pass 1 for verbose output, 0 for minimal
-static void perft_test(int v)
+// return nps or -1 on failure
+static int perft_test(int v)
 {
 	const char *perft_f[NUM_TEST_POSITIONS] = {
 		PRFT1_F,
@@ -189,8 +190,10 @@ static void perft_test(int v)
 			printf("PERFT PASSED!!\n");
 			printf("total nodes %lli\n", total_nodes);
 			printf("nps %i\n\n", nps);
+			return nps;
 		}
 	}
+	return -1;
 }
 
 int main(int argc, char **argv)
@@ -198,22 +201,21 @@ int main(int argc, char **argv)
 	init_engine();
 	// hash_test();
 	// perft_test(0);
-	search_to_depth_test(1);
+	// search_to_depth_test(1);
 	// search_nps_test(1);
 
-	return 0;
 
-	/*
 	   int res[20];
 	   for (int i = 0; i < 20; i++) {
 	   printf("***Run %i***\n", i + 1);
-	   res[i] = search_nps_test(0);
+	   res[i] = perft_test(0);
 	   }
 
 	   for (int i = 0; i < 20; i++) {
 	   printf("%i\n", res[i]);
 	   }
-	   */
+
+	return 0;
 
 	// test game loop!!! yayyyyy
 	while (1)
