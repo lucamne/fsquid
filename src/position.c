@@ -4,6 +4,7 @@
  * load position and provide accessors/modifiers
  *======================================================================*/
 // Position state field constants
+/*
 #define POS_EP_ACTIVE_SHIFT 0
 #define POS_EP_STATUS_SHIFT 0	// combines ep active and ep square
 #define POS_EP_SQUARE_SHIFT 1
@@ -16,12 +17,14 @@
 static const U64 POS_EP_ACTIVE = 0x1u << POS_EP_ACTIVE_SHIFT;
 static const U64 POS_EP_SQUARE = 0x3fu << POS_EP_SQUARE_SHIFT;
 static const U64 POS_EP_STATUS = 0x7fu << POS_EP_STATUS_SHIFT;
-static const U64 POS_WK_CASTLE = 0x1u << POS_WK_CASTLE_SHIFT;
-static const U64 POS_WQ_CASTLE = 0x1u << POS_WQ_CASTLE_SHIFT;
-static const U64 POS_BK_CASTLE = 0x1u << POS_BK_CASTLE_SHIFT;
-static const U64 POS_BQ_CASTLE = 0x1u << POS_BQ_CASTLE_SHIFT;
 static const U64 POS_ALL_CASTLE = 0xfu << POS_ALL_CASTLE_SHIFT;
 static const U64 POS_HALFMOVES = 0xffu << POS_HALFMOVES_SHIFT;
+*/
+
+static const unsigned char POS_WK_CASTLE = 0x1u; 
+static const unsigned char POS_WQ_CASTLE = 0x2u; 
+static const unsigned char POS_BK_CASTLE = 0x4u;
+static const unsigned char POS_BQ_CASTLE = 0x8u;
 
 static const int EMPTY_SQUARE = -1;
 static const U64 RANK_MASK = 0xff;
@@ -47,6 +50,7 @@ static const int SQUARE_TO_FILE[NUM_SQUARES] = {
 // used in ASSERT checks
 static int is_valid_square(int square) { return square >= 0 && square <= 63; }
 static int is_valid_pt(Piece_Type pt) { return pt >= WP && pt <= BK; }
+// TODO more position validation
 
 // convert rank and file to square
 static int rf_to_sq(int rank, int file) { 
@@ -80,7 +84,8 @@ static void set_piece(Position* p, Piece_Type pt, int square) {
 	set_bit(p->piece_boards + pt, square);
 }
 
-/* state field functions */
+/*
+// state field functions 
 static U64 get_ep_active(const Position* p) {
 	ASSERT(p);
 	return (p->state_field & POS_EP_ACTIVE) >> POS_EP_ACTIVE_SHIFT;
@@ -164,25 +169,28 @@ static void clear_bq_castle(Position* p) {
 	p->state_field &= ~POS_BQ_CASTLE;
 }
 
+*/
 static void set_wk_castle(Position* p) {
 	ASSERT(p);
-	p->state_field |= POS_WK_CASTLE;
+	p->castle_rights |= POS_WK_CASTLE;
 }
 
 static void set_wq_castle(Position* p) {
 	ASSERT(p);
-	p->state_field |= POS_WQ_CASTLE;
+	p->castle_rights |= POS_WQ_CASTLE;
 }
 
 static void set_bk_castle(Position* p) {
 	ASSERT(p);
-	p->state_field |= POS_BK_CASTLE;
+	p->castle_rights |= POS_BK_CASTLE;
 }
 
 static void set_bq_castle(Position* p) {
 	ASSERT(p);
-	p->state_field |= POS_BQ_CASTLE;
+	p->castle_rights |= POS_BQ_CASTLE;
 }
+
+/*
 
 static void set_halfmoves(Position* p, int halfmoves) {
 	ASSERT(p);
@@ -191,19 +199,20 @@ static void set_halfmoves(Position* p, int halfmoves) {
 	p->state_field = (b & ~POS_HALFMOVES) | 
 		((U64)halfmoves << POS_HALFMOVES_SHIFT);
 }
+*/
 
 // get kingside castle bit of current side to move
 static U64 get_kingside_castle(const Position* p) {
 	ASSERT(p);
 	int castle_bit_offset = NUM_COLORS * p->side_to_move;
-	return p->state_field & (POS_WK_CASTLE << castle_bit_offset);
+	return p->castle_rights & (POS_WK_CASTLE << castle_bit_offset);
 }
 
 // get queenside castle bit of current side to move
 static U64 get_queenside_castle(const Position* p) {
 	ASSERT(p);
 	int castle_bit_offset = NUM_COLORS * p->side_to_move;
-	return p->state_field & (POS_WQ_CASTLE << castle_bit_offset);
+	return p->castle_rights & (POS_WQ_CASTLE << castle_bit_offset);
 }
 
 // add or remove piece at square from hash
@@ -217,13 +226,13 @@ static void hash_piece(Position* pos, Piece_Type pt, int square) {
 // xor keys for current position state with position hash
 static void hash_state(Position* pos) {
 	ASSERT(pos);
+	ASSERT(is_valid_square(pos->ep_sqr));
+	ASSERT(pos->castle_rights >= 0 && pos->castle_rights <= 0xfu);
+
 	pos->hash ^= ZOBRIST_SIDE * pos->side_to_move;
-
-	Bitfield ep_status = get_ep_status(pos);
+	pos->hash ^= ZOBRIST_CASTLE[pos->castle_rights];
+	unsigned char ep_status = pos->ep_act | pos->ep_sqr << 1;
 	pos->hash ^= ZOBRIST_EP[ep_status];
-
-	Bitfield castle_rights = get_all_castle(pos);
-	pos->hash ^= ZOBRIST_CASTLE[castle_rights];
 }
 
 static int sq_to_rank(int square) { 
@@ -325,10 +334,11 @@ static int load_position_from_fen(Position* pos, const char* fen) {
 		// error if rank is not 1-8
 		if (c < '1' || c > '8') return 1;
 		rank = c - '1';
-		set_ep_active(pos);
-		set_ep_square(pos, rf_to_sq(rank, file));
+
+		pos->ep_act = 1;
+		pos->ep_sqr = (unsigned char)rf_to_sq(rank, file);
 	} else if (c == '-') {
-		clear_ep_active(pos);
+		pos->ep_act = 0;
 	} else {
 		return 1;
 	}
@@ -347,7 +357,7 @@ static int load_position_from_fen(Position* pos, const char* fen) {
 		for(int i = 0; i < num_len - 1; i++) mult *= 10;
 		halfmove_sum += mult * (fen[string_pos++] - '0');
 	}
-	set_halfmoves(pos, halfmove_sum);
+	pos->halfmoves = (unsigned char)halfmove_sum;
 
 	// get fullmove clock
 	if (c != ' ') return 1;

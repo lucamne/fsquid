@@ -65,7 +65,7 @@ static int ab_nega(
 	const Move* best_move = NULL;
 
 	// check for draw by repetition
-	int halfmoves = (int)get_halfmoves(pos);
+	int halfmoves = pos->halfmoves;
 	int hcount = hist->num_positions;
 	for (int i = hcount - 4; i >= 0 && hcount - i <= halfmoves; i-=2) {
 		if (hist->positions[i] == pos->hash) return 0;
