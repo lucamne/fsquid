@@ -3,29 +3,11 @@
  *
  * load position and provide accessors/modifiers
  *======================================================================*/
-// Position state field constants
-/*
-#define POS_EP_ACTIVE_SHIFT 0
-#define POS_EP_STATUS_SHIFT 0	// combines ep active and ep square
-#define POS_EP_SQUARE_SHIFT 1
-#define POS_ALL_CASTLE_SHIFT 7	// combines all castle rights
-#define POS_WK_CASTLE_SHIFT 7
-#define POS_WQ_CASTLE_SHIFT 8
-#define POS_BK_CASTLE_SHIFT 9
-#define POS_BQ_CASTLE_SHIFT 10
-#define POS_HALFMOVES_SHIFT 11
-static const U64 POS_EP_ACTIVE = 0x1u << POS_EP_ACTIVE_SHIFT;
-static const U64 POS_EP_SQUARE = 0x3fu << POS_EP_SQUARE_SHIFT;
-static const U64 POS_EP_STATUS = 0x7fu << POS_EP_STATUS_SHIFT;
-static const U64 POS_ALL_CASTLE = 0xfu << POS_ALL_CASTLE_SHIFT;
-static const U64 POS_HALFMOVES = 0xffu << POS_HALFMOVES_SHIFT;
-*/
-
+// castle rights masks
 static const unsigned char POS_WK_CASTLE = 0x1u; 
 static const unsigned char POS_WQ_CASTLE = 0x2u; 
 static const unsigned char POS_BK_CASTLE = 0x4u;
 static const unsigned char POS_BQ_CASTLE = 0x8u;
-
 static const int EMPTY_SQUARE = -1;
 static const U64 RANK_MASK = 0xff;
 static const int SQUARE_TO_RANK[NUM_SQUARES] = {
@@ -84,92 +66,6 @@ static void set_piece(Position* p, Piece_Type pt, int square) {
 	set_bit(p->piece_boards + pt, square);
 }
 
-/*
-// state field functions 
-static U64 get_ep_active(const Position* p) {
-	ASSERT(p);
-	return (p->state_field & POS_EP_ACTIVE) >> POS_EP_ACTIVE_SHIFT;
-}
-
-static U64 get_ep_square(const Position* p) {
-	ASSERT(p);
-	return (p->state_field & POS_EP_SQUARE) >> POS_EP_SQUARE_SHIFT;
-}
-
-static U64 get_ep_status(const Position* p) {
-	ASSERT(p);
-	return (p->state_field & POS_EP_STATUS) >> POS_EP_STATUS_SHIFT;
-}
-
-static U64 get_wk_castle(const Position* p) {
-	ASSERT(p);
-	return (p->state_field & POS_WK_CASTLE) >> POS_WK_CASTLE_SHIFT;
-}
-
-static U64 get_wq_castle(const Position* p) {
-	ASSERT(p);
-	return (p->state_field & POS_WQ_CASTLE) >> POS_WQ_CASTLE_SHIFT;
-}
-
-static U64 get_bk_castle(const Position* p) {
-	ASSERT(p);
-	return (p->state_field & POS_BK_CASTLE) >> POS_BK_CASTLE_SHIFT;
-}
-
-static U64 get_bq_castle(const Position* p) {
-	ASSERT(p);
-	return (p->state_field & POS_BQ_CASTLE) >> POS_BQ_CASTLE_SHIFT;
-}
-
-static U64 get_all_castle(const Position* p) {
-	ASSERT(p);
-	return (p->state_field & POS_ALL_CASTLE) >> POS_ALL_CASTLE_SHIFT;
-}
-
-static U64 get_halfmoves(const Position* p) {
-	ASSERT(p);
-	return (p->state_field & POS_HALFMOVES) >> POS_HALFMOVES_SHIFT;
-}
-
-static void clear_ep_active(Position* p) {
-	ASSERT(p);
-	p->state_field &= ~POS_EP_ACTIVE;
-}
-
-static void set_ep_active(Position* p) {
-	ASSERT(p);
-	p->state_field |= POS_EP_ACTIVE;
-}
-
-static void set_ep_square(Position* p, int square) {
-	ASSERT(p);
-	ASSERT(is_valid_square(square));
-	Bitfield b = p->state_field;
-	p->state_field = (b & ~POS_EP_SQUARE) | 
-		((U64)square << POS_EP_SQUARE_SHIFT);
-}
-
-static void clear_wk_castle(Position* p) {
-	ASSERT(p);
-	p->state_field &= ~POS_WK_CASTLE;
-}
-
-static void clear_wq_castle(Position* p) {
-	ASSERT(p);
-	p->state_field &= ~POS_WQ_CASTLE;
-}
-
-static void clear_bk_castle(Position* p) {
-	ASSERT(p);
-	p->state_field &= ~POS_BK_CASTLE;
-}
-
-static void clear_bq_castle(Position* p) {
-	ASSERT(p);
-	p->state_field &= ~POS_BQ_CASTLE;
-}
-
-*/
 static void set_wk_castle(Position* p) {
 	ASSERT(p);
 	p->castle_rights |= POS_WK_CASTLE;
@@ -189,17 +85,6 @@ static void set_bq_castle(Position* p) {
 	ASSERT(p);
 	p->castle_rights |= POS_BQ_CASTLE;
 }
-
-/*
-
-static void set_halfmoves(Position* p, int halfmoves) {
-	ASSERT(p);
-	ASSERT(halfmoves <= 0xff);
-	Bitfield b = p->state_field;
-	p->state_field = (b & ~POS_HALFMOVES) | 
-		((U64)halfmoves << POS_HALFMOVES_SHIFT);
-}
-*/
 
 // get kingside castle bit of current side to move
 static U64 get_kingside_castle(const Position* p) {
