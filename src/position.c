@@ -35,7 +35,7 @@ static int is_valid_pt(Piece_Type pt) { return pt >= WP && pt <= BK; }
 
 #ifndef NDEBUG
 #define VALIDATE(x) validate_position((x));
-static int validate_position(Position* p) {
+static int validate_position(const Position* p) {
 	ASSERT(p);
 	const Bitboard* pb = p->piece_boards;
 	ASSERT(pb[WK]);

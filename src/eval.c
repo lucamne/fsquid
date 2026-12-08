@@ -3,7 +3,7 @@
  *
  * piece square table constants, intialization, and helpers
  *======================================================================*/
-static const int SAFE_SQR_VAL = 25;
+static const int SAFE_SQR_VAL = 35;
 static const int MG_PIECE_VALUES[NUM_PIECE_TYPES_PER_SIDE] = { 
 	82, 337, 365, 477, 1025,  0
 };

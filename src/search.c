@@ -24,7 +24,7 @@ static int quiesce(
 
 	// get starting eval and assume there is a move
 	// that does not make the position worse allowing early cutoffs
-	int stand_pat = eval(pos);
+	int stand_pat = psq_eval(pos);
 	if (stand_pat >= beta) return stand_pat;
 	if (stand_pat > alpha) alpha = stand_pat;
 
@@ -116,7 +116,7 @@ static int ab_nega(
 			}
 		}
 	}
-
+	// if (!depth) return quiesce(pos, alpha, beta);
 	// evaluate at depth == 0
 	if (!depth) {
 		int qscore = quiesce(pos, alpha, beta);
