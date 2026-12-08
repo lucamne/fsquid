@@ -3,6 +3,7 @@
  *
  * piece square table constants, intialization, and helpers
  *======================================================================*/
+static const int SAFE_SQR_VAL = 25;
 static const int MG_PIECE_VALUES[NUM_PIECE_TYPES_PER_SIDE] = { 
 	82, 337, 365, 477, 1025,  0
 };
@@ -191,8 +192,8 @@ static void update_psq_remove(Position* pos, Piece_Type pt, int sq) {
 	pos->gamephase -= PSQ_PHASE[pt];
 }
 
-// return eval of position in centipawns from side to move POV
-static int eval(const Position* pos) {
+// return piece-square eval of position in centipawns from side to move POV
+static int psq_eval(const Position* pos) {
 	ASSERT(pos);
 	int phase = pos->gamephase;
 	// in case of early promotions
@@ -202,4 +203,39 @@ static int eval(const Position* pos) {
 		/ MAX_PHASE;
 
 	return interp - (2 * interp * pos->side_to_move);
+}
+
+// TODO yuck!!
+static Bitboard get_king_targets(int src);
+static int is_square_attacked(const Position* position, int square, int side);
+static int king_safety(const Position* pos) {
+	int score = 0;
+	int side = (int)pos->side_to_move;
+	int opp_side = side ^ 1u;
+	int my_king_square = get_ls1b(pos->piece_boards[WK + COLOR_OFFSET * side]);
+	int opp_king_square = get_ls1b(pos->piece_boards[WK + COLOR_OFFSET * opp_side]);
+
+	// serialiaze squares surrounding king
+	Bitboard king_squares = get_king_targets(my_king_square);
+	unsigned int squares[NUM_SQUARES];
+	int num_squares = serialize(
+			king_squares, 
+			squares);
+	// add king square to list
+	squares[num_squares++] = my_king_square;
+
+	for (int i = 0; i < num_squares; i++)
+		score += !is_square_attacked(pos, squares[i], opp_side) * SAFE_SQR_VAL;
+
+	// serialiaze squares opposite king
+	king_squares = get_king_targets(opp_king_square);
+	num_squares = serialize(
+			king_squares, 
+			squares);
+	// add king square to list
+	squares[num_squares++] = opp_king_square;
+
+	for (int i = 0; i < num_squares; i++)
+		score -= !is_square_attacked(pos, squares[i], side) * SAFE_SQR_VAL;
+	return score;
 }

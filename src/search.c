@@ -117,7 +117,12 @@ static int ab_nega(
 	}
 
 	// evaluate at depth == 0
-	if (!depth) return quiesce(pos, alpha, beta);
+	if (!depth) {
+		int qscore = quiesce(pos, alpha, beta);
+		if (qscore > alpha && qscore < beta)
+			qscore += king_safety(pos);
+		return qscore;
+	}
 
 	// probable draw if 100 moves with no captures or pawn advances
 	// need to check that position is not mate first
