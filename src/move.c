@@ -598,6 +598,35 @@ static void gen_king_moves(
 	}
 }
 
+static int count_king_moves(
+		const Position* position, 
+		int side,
+		Bitboard opp_disjoint_targets) {
+
+	ASSERT(position);
+	int mc = 0;
+
+	Piece_Type pt = WK + side * COLOR_OFFSET;
+	Bitboard same_color_pieces = position->color_boards[side];
+	Bitboard opp_color_pieces = position->color_boards[side ^ 1u];
+
+	ASSERT(position->piece_boards[pt]);
+	int src = get_ls1b(position->piece_boards[pt]);
+
+	// get legal targets
+	Bitboard targets = get_king_targets(src);
+	targets &= ~same_color_pieces;
+	// remove squares where king is definitely in check
+	targets &= ~opp_disjoint_targets;
+	Bitboard capture_targets = targets & opp_color_pieces;
+	Bitboard quiet_targets = targets ^ capture_targets;
+
+	mc += get_pop_count(capture_targets);
+	mc += get_pop_count(quiet_targets);
+	// castling not counted
+	return mc;
+}
+
 // generate capture king moves and escape moves if king is definitely in check
 // update num_ values
 static void gen_tactical_king_moves(
@@ -702,6 +731,45 @@ static void gen_knight_moves(
 					need_safety_check);
 		}
 	}
+}
+
+static int count_knight_moves(
+		const Position* position, 
+		int side,
+		int king_in_check) {
+
+	ASSERT(position);
+	int mc = 0;
+
+	Piece_Type pt = WN + side * COLOR_OFFSET;
+	Bitboard knight_board = position->piece_boards[pt];
+
+	if (!knight_board) return 0;
+
+	Bitboard same_color_pieces = position->color_boards[side];
+	Bitboard opp_color_pieces = position->color_boards[side ^ 1u];
+
+	// serialize targets into array
+	unsigned int piece_squares[NUM_SQUARES];
+	int piece_count = serialize(knight_board, piece_squares);
+
+	// iterate through 'src' squares
+	for (int i = 0; i < piece_count; i++) {
+		int src = piece_squares[i];
+
+		// get legal targets
+		Bitboard targets = get_knight_targets(src);
+		targets &= ~same_color_pieces;
+		Bitboard capture_targets = targets & opp_color_pieces;
+
+		mc += get_pop_count(capture_targets);
+
+		if (!king_in_check) {
+			Bitboard quiet_targets = targets ^ capture_targets;
+			mc += get_pop_count(quiet_targets);
+		}
+	}
+	return mc;
 }
 
 // generate capture knight moves and add to either tactical move list
@@ -816,6 +884,52 @@ static void gen_pawn_promos(
 	}
 }
 
+static int count_pawn_promos(
+		const Position* position, 
+		int side,
+		int king_in_check) {
+
+	ASSERT(position);
+	int mc = 0;
+
+	// get pawn by color
+	Piece_Type pt = WP + side * COLOR_OFFSET;
+
+	// get pawns on pre-promo rank (WHITE=6, BLACK=1)
+	Bitboard pawn_board = position->piece_boards[pt];
+	pawn_board = get_rank(pawn_board, 6 - 5 * side);
+
+	if (!pawn_board) return 0;
+
+	Bitboard opp_color_pieces = position->color_boards[side ^ 1u];
+	Bitboard occupied = position->occupied_board;
+
+	// serialize targets into array
+	unsigned int piece_squares[NUM_SQUARES];
+	int piece_count = serialize(pawn_board, piece_squares);
+
+	// iterate through 'src' squares
+	for (int i = 0; i < piece_count; i++) {
+		int src = piece_squares[i];
+
+		// capture_targets
+		Bitboard capture_targets = 
+			get_pawn_capture_targets(side, src);
+		capture_targets &= opp_color_pieces;
+
+		mc += get_pop_count(capture_targets);
+
+		if (!king_in_check) {
+			// quiet_targets
+			Bitboard quiet_targets = 
+				get_pawn_quiet_targets(side, src);
+			quiet_targets &= ~occupied;
+			mc += get_pop_count(quiet_targets);
+		}
+	}
+	return mc;
+}
+
 // generate moves for pawns not promoting and not on starting squares
 // add moves to tactical move list or quiet move list
 // update num_ values
@@ -901,6 +1015,55 @@ static void gen_pawn_standard_moves(
 					need_safety_check);
 		}
 	}
+}
+
+static int count_pawn_standard_moves(
+		const Position* position, 
+		int side,
+		int king_in_check) {
+
+	ASSERT(position);
+	int mc = 0;
+
+	// get pawn by color
+	Piece_Type pt = WP + side * COLOR_OFFSET;
+
+	// extract ranks 3 through 6
+	// ranks 2 and 7 are handled in special pawn generators
+	// in a legal position pawns cannot be on 1 and 8
+	const Bitboard STANDARD_PAWN_MOVE_MASK = (Bitboard)0xffffffff << 16;
+	Bitboard pawn_board = position->piece_boards[pt] & STANDARD_PAWN_MOVE_MASK;
+
+	if (!pawn_board) return 0;
+
+	Bitboard occupied = position->occupied_board;
+	Bitboard opp_color_pieces = position->color_boards[side ^ 1u];
+
+	// serialize targets into array
+	unsigned int piece_squares[NUM_SQUARES];
+	int piece_count = serialize(pawn_board, piece_squares);
+
+	// iterate through 'src' squares
+	for (int i = 0; i < piece_count; i++) {
+		int src = piece_squares[i];
+
+		// capture_targets
+		Bitboard capture_targets = 
+			get_pawn_capture_targets(side, src);
+		capture_targets &= opp_color_pieces;
+
+		mc += get_pop_count(capture_targets);
+
+		if (!king_in_check) {
+			// quiet_targets
+			Bitboard quiet_targets = 
+				get_pawn_quiet_targets(side, src);
+			quiet_targets &= ~occupied;
+
+			mc += get_pop_count(quiet_targets);
+		}
+	}
+	return mc;
 }
 
 // generate capture moves for pawns not promoting 
@@ -1054,6 +1217,66 @@ static void gen_pawn_start_moves(
 	}
 }
 
+static int count_pawn_start_moves(
+		const Position* position, 
+		int side,
+		int king_in_check) {
+
+	ASSERT(position);
+	int mc = 0;
+
+	// get pawn by color
+	Piece_Type pt = WP + side * COLOR_OFFSET;
+
+	// pawns on start squars are isolated using start rank
+	// pieces in front of starting pawns are copied to copy
+	// 	rank in order to block double pawn move
+	int start_rank = 1 + 5 * side;
+	int blocking_rank = 2 + 3 * side;
+	int copy_rank = 3 + 1 * side;
+
+	// get pawns on start rank (WHITE=1, BLACK=6)
+	Bitboard pawn_board = position->piece_boards[pt];
+	pawn_board = get_rank(pawn_board, start_rank);
+
+	if (!pawn_board) return 0;
+
+	Bitboard opp_color_pieces = position->color_boards[side ^ 1u];
+	Bitboard occupied = position->occupied_board;
+
+	Bitboard blocking_rank_board = get_rank(occupied, blocking_rank); 
+	blocking_rank_board = blocking_rank_board >> (blocking_rank * NUM_FILES);
+	blocking_rank_board = blocking_rank_board << (copy_rank * NUM_FILES);
+	occupied |= blocking_rank_board;
+
+	// serialize targets into array
+	unsigned int piece_squares[NUM_SQUARES];
+	int piece_count = serialize(pawn_board, piece_squares);
+
+	// iterate through 'src' squares
+	for (int i = 0; i < piece_count; i++) {
+		int src = piece_squares[i];
+
+		// capture_targets
+		Bitboard capture_targets = 
+			get_pawn_capture_targets(side, src);
+		capture_targets &= opp_color_pieces;
+		mc += get_pop_count(capture_targets);
+
+		if (!king_in_check) {
+			// get quiet_targets
+			// use modified bitboard to prevent double pawn push 
+			// when first square is blocked
+			Bitboard quiet_targets = 
+				get_pawn_quiet_targets(side, src);
+			quiet_targets &= ~occupied;
+
+			mc += get_pop_count(quiet_targets);
+		}
+	}
+	return mc;
+}
+
 // generate pawn moves and add to either tactical or quiet move list
 // update num_ values
 static void gen_pawn_moves(
@@ -1093,6 +1316,28 @@ static void gen_pawn_moves(
 			num_quiet_moves,
 			king_in_check,
 			king_xrayed);
+}
+
+static int count_pawn_moves(
+		const Position* position, 
+		int side,
+		int king_in_check) {
+
+	ASSERT(position);
+
+	int c = count_pawn_promos(
+			position, 
+			side,
+			king_in_check);
+	c += count_pawn_start_moves(
+			position, 
+			side,
+			king_in_check);
+	c += count_pawn_standard_moves(
+			position, 
+			side,
+			king_in_check);
+	return c;
 }
 
 // generate TACTICAL pawn moves and add to either tactical or quiet move list
@@ -1283,6 +1528,7 @@ static void gen_sliding_moves(
 						capture_targets,
 						need_safety_check);
 			}
+			// king in check only counts for disjoint targets
 			if (quiet_targets && !king_in_check) {
 				*num_quiet_moves += add_basic_quiet(
 						quiet_moves + *num_quiet_moves, 
@@ -1295,6 +1541,98 @@ static void gen_sliding_moves(
 	}
 }
 
+static int count_sliding_moves(
+		const Position* position, 
+		int side,
+		int king_in_check) {
+
+	ASSERT(position);
+	ASSERT(!!king_in_check == king_in_check);
+	int mc = 0;
+
+	// iterate through sliding piece types
+	Piece_Type sliders[NUM_SLIDING_TYPES_PER_SIDE] = {WB, WR, WQ};
+	for (
+			int sliders_i = 0; 
+			sliders_i < NUM_SLIDING_TYPES_PER_SIDE; 
+			sliders_i++) {
+
+		Piece_Type pt = sliders[sliders_i] + side * COLOR_OFFSET;
+		Bitboard piece_board = position->piece_boards[pt];
+
+		if (!piece_board) continue;
+
+		// serialize targets into array
+		unsigned int piece_squares[NUM_SQUARES];
+		int piece_count = 
+			serialize(piece_board, piece_squares);
+
+		// iterate through 'src' squares
+		for (int i = 0; i < piece_count; i++) {
+			int src = piece_squares[i];
+			Bitboard capture_targets = 0u;
+			Bitboard quiet_targets = 0u;
+
+			// generate diagonal slides for bishops and queens
+			if (sliders_i == 0 || sliders_i == 2) {
+				const Ray_Targets* up_right = 
+					get_ray_up_right(src);
+				const Ray_Targets* up_left = 
+					get_ray_up_left(src);
+				const Ray_Targets* down_right = 
+					get_ray_down_right(src);
+				const Ray_Targets* down_left = 
+					get_ray_down_left(src);
+
+				union_targets_from_ray(
+						position, up_right, 
+						&capture_targets, 
+						&quiet_targets);
+				union_targets_from_ray(
+						position, up_left, 
+						&capture_targets, 
+						&quiet_targets);
+				union_targets_from_ray(
+						position, down_right, 
+						&capture_targets, 
+						&quiet_targets);
+				union_targets_from_ray(
+						position, down_left, 
+						&capture_targets, 
+						&quiet_targets);
+			}
+
+			// generate straight line slides for rooks and queens
+			if (sliders_i == 1 || sliders_i == 2) {
+				const Ray_Targets* up = get_ray_up(src);
+				const Ray_Targets* down = get_ray_down(src);
+				const Ray_Targets* left = get_ray_left(src);
+				const Ray_Targets* right = get_ray_right(src);
+
+				union_targets_from_ray(
+						position, up, 
+						&capture_targets, 
+						&quiet_targets);
+				union_targets_from_ray(
+						position, down, 
+						&capture_targets, 
+						&quiet_targets);
+				union_targets_from_ray(
+						position, left, 
+						&capture_targets, 
+						&quiet_targets);
+				union_targets_from_ray(
+						position, right, 
+						&capture_targets, 
+						&quiet_targets);
+			}
+			mc += get_pop_count(capture_targets);
+			// king in check only counts for disjoint attacks
+			if (!king_in_check) mc += get_pop_count(quiet_targets);
+		}
+	}
+	return mc;
+}
 // generate sliding piece captures and add to tactical move list
 // update num_ values
 static void gen_sliding_captures(
@@ -1590,6 +1928,39 @@ static int gen_pseudo_moves(Move* move_list, const Position* position) {
 			num_quiet_moves * sizeof(Move));
 
 	return total_moves;
+}
+
+static int count_pseudo_moves(const Position* p, int side) {
+	ASSERT(p);
+	int mc = 0;
+
+	Bitboard king_square = 
+		p->piece_boards[WK + COLOR_OFFSET * side];
+
+	// find out if king is in check from disjoint targets
+	// if so, only captures and king moves are allowed
+	Bitboard opp_disjoint_targets = 
+		get_disjoint_targets(p, side ^ 1u);
+	int king_in_check = !!(king_square & opp_disjoint_targets);
+
+	mc += count_pawn_moves(
+			p, 
+			side,
+			king_in_check);
+	mc += count_knight_moves(
+			p, 
+			side,
+			king_in_check);
+	mc += count_sliding_moves(
+			p, 
+			side,
+			king_in_check);
+	mc += count_king_moves(
+			p, 
+			side,
+			opp_disjoint_targets);
+
+	return mc;
 }
 
 // generate pseudo legal TACTICAL moves from position and store in move_list

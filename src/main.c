@@ -47,6 +47,7 @@ static int search_nps_test(int v)
 	const double search_time = 2.0;
 	for (int i = 0; i < NUM_TEST_POSITIONS; i++)
 	{
+		init_engine();
 		load_position(pos_f[i]);
 		printf("--Position %i--\n", i);
 		if (v)
@@ -201,10 +202,11 @@ int main(int argc, char **argv)
 	init_engine();
 	// hash_test();
 	// perft_test(0);
-	// search_to_depth_test(1);
-	// search_nps_test(1);
+	search_to_depth_test(1);
+	search_nps_test(1);
 
 
+	/*
 	   int res[20];
 	   for (int i = 0; i < 20; i++) {
 	   printf("***Run %i***\n", i + 1);
@@ -215,7 +217,8 @@ int main(int argc, char **argv)
 	   printf("%i\n", res[i]);
 	   }
 
-	return 0;
+	*/
+	// return 0;
 
 	// test game loop!!! yayyyyy
 	while (1)
