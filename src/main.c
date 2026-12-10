@@ -53,10 +53,13 @@ static int search_nps_test(int v)
 		if (v)
 			printf("fen %s\n", pos_f[i]);
 
+		struct timespec ts;
+		ts.tv_sec = 0;
+		ts.tv_nsec = 1000000;
 		clock_t t1 = clock();
 		search_async();
 		while (((double)(clock() - t1) / (double)CLOCKS_PER_SEC) < search_time)
-			;
+			thrd_sleep(&ts,NULL);
 		stop_search();
 
 		double secs = (double)(clock() - t1) / (double)CLOCKS_PER_SEC;
@@ -202,8 +205,8 @@ int main(int argc, char **argv)
 	init_engine();
 	// hash_test();
 	// perft_test(0);
-	search_to_depth_test(1);
-	search_nps_test(1);
+	// search_to_depth_test(1);
+	// search_nps_test(1);
 
 
 	/*

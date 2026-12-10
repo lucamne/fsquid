@@ -116,8 +116,8 @@ static int ab_nega(
 			}
 		}
 	}
-	// if (!depth) return quiesce(pos, alpha, beta);
 	// evaluate at depth == 0
+	// do a cheap eval first and then more expensive if needed
 	if (!depth) {
 		int qscore = quiesce(pos, alpha - LZY_EVAL_WIN, beta + LZY_EVAL_WIN);
 		if (qscore > alpha - LZY_EVAL_WIN && qscore < beta + LZY_EVAL_WIN) {

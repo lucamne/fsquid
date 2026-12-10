@@ -172,7 +172,7 @@ static void set_move_need_safety_check(Move* m, int nsc) {
  */
 
 // generate a packed Move bitfield from Unpacked_Move
-static Move pack_move(const Unpacked_Move* m) {
+NOINLINE static Move pack_move(const Unpacked_Move* m) {
 	ASSERT(is_valid_square(m->src));
 	ASSERT(is_valid_square(m->dest));
 	ASSERT(is_valid_pt(m->src_pt));

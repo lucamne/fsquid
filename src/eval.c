@@ -3,9 +3,9 @@
  *
  * piece square table constants, intialization, and helpers
  *======================================================================*/
-static const int SAFE_SQR_VAL = 30;
+static const int SAFE_SQR_VAL = 10;
 static const int MOB_VAL = 2;
-static const int LZY_EVAL_WIN = 30;
+static const int LZY_EVAL_WIN = 40;
 static const int MG_PIECE_VALUES[NUM_PIECE_TYPES_PER_SIDE] = { 
 	82, 337, 365, 477, 1025,  0
 };
@@ -42,9 +42,9 @@ static const int MG_KNIGHT_TABLE[NUM_SQUARES] = {
 	-47,  60,  37,  65,  84, 129,  73,   44,
 	-9,  17,  19,  53,  37,  69,  18,   22,
 	-13,   4,  16,  13,  28,  19,  21,   -8,
-	-23,  -9,  19,  10,  19,  20,  25,  -16,
+	-23,  -9,  12,  10,  19,  17,  25,  -16,
 	-29, -53, -12,  -3,  -1,  18, -14,  -19,
-	-105, -21, -58, -33, -17, -28, -20,  -23,
+	-105, -21, -58, -33, -17, -28, -19,  -23,
 };
 static const int EG_KNIGHT_TABLE[NUM_SQUARES] = {
 	-58, -38, -13, -28, -31, -27, -63, -99,
