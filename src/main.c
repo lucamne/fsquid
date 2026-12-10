@@ -47,15 +47,19 @@ static int search_nps_test(int v)
 	const double search_time = 2.0;
 	for (int i = 0; i < NUM_TEST_POSITIONS; i++)
 	{
+		init_engine();
 		load_position(pos_f[i]);
 		printf("--Position %i--\n", i);
 		if (v)
 			printf("fen %s\n", pos_f[i]);
 
+		struct timespec ts;
+		ts.tv_sec = 0;
+		ts.tv_nsec = 1000000;
 		clock_t t1 = clock();
 		search_async();
 		while (((double)(clock() - t1) / (double)CLOCKS_PER_SEC) < search_time)
-			;
+			thrd_sleep(&ts,NULL);
 		stop_search();
 
 		double secs = (double)(clock() - t1) / (double)CLOCKS_PER_SEC;
@@ -200,11 +204,12 @@ int main(int argc, char **argv)
 {
 	init_engine();
 	// hash_test();
-	// perft_test(0);
+	perft_test(0);
 	// search_to_depth_test(1);
 	// search_nps_test(1);
 
 
+	/*
 	   int res[20];
 	   for (int i = 0; i < 20; i++) {
 	   printf("***Run %i***\n", i + 1);
@@ -215,6 +220,7 @@ int main(int argc, char **argv)
 	   printf("%i\n", res[i]);
 	   }
 
+	*/
 	return 0;
 
 	// test game loop!!! yayyyyy

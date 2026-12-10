@@ -3,7 +3,9 @@
  *
  * piece square table constants, intialization, and helpers
  *======================================================================*/
-static const int SAFE_SQR_VAL = 35;
+static const int SAFE_SQR_VAL = 10;
+static const int MOB_VAL = 2;
+static const int LZY_EVAL_WIN = 40;
 static const int MG_PIECE_VALUES[NUM_PIECE_TYPES_PER_SIDE] = { 
 	82, 337, 365, 477, 1025,  0
 };
@@ -208,6 +210,7 @@ static int psq_eval(const Position* pos) {
 // TODO yuck!!
 static Bitboard get_king_targets(int src);
 static int is_square_attacked(const Position* position, int square, int side);
+static int count_pseudo_moves(const Position* p, int side);
 static int king_safety(const Position* pos) {
 	int score = 0;
 	int side = (int)pos->side_to_move;
@@ -238,4 +241,12 @@ static int king_safety(const Position* pos) {
 	for (int i = 0; i < num_squares; i++)
 		score -= !is_square_attacked(pos, squares[i], side) * SAFE_SQR_VAL;
 	return score;
+}
+
+// mobility score
+static int mob_score(const Position* p) {
+	int side = p->side_to_move;
+	int c = count_pseudo_moves(p, side);
+	c -= count_pseudo_moves(p, !side);
+	return c * MOB_VAL;
 }
