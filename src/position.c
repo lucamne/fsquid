@@ -78,11 +78,13 @@ static Bitboard get_rank(Bitboard b, int rank) {
 	return b & mask;
 }
 
+/*
 static void set_piece(Position* p, Piece_Type pt, int square) {
 	ASSERT(square >= 0 && square <= 63);
 	ASSERT(pt >= WP && pt <= BK);
 	set_bit(p->piece_boards + pt, square);
 }
+*/
 
 static void set_wk_castle(Position* p) {
 	ASSERT(p);
@@ -195,8 +197,11 @@ static int load_position_from_fen(Position* pos, const char* fen) {
 		}
 		// update eval, bitboard, hash
 		int sq = rf_to_sq(rank, file);
+		ASSERT(sq >= 0 && sq <= 63);
+		ASSERT(pt >= WP && pt <= BK);
+
 		update_psq_add(pos, pt, sq);
-		set_piece(pos, pt, sq);
+		set_bit(pos->piece_boards + pt, sq);
 		hash_piece(pos, pt, sq);
 		file++;
 	}
