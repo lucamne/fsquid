@@ -3,10 +3,14 @@
 /*
  * engine.h
  *
- * A bare-bones chess engine.
+ * Chess engine interface. 
+ *
+ * The exposed calls are minimal.
+ * It is up to the caller to make decisions about how long
+ * to search and when to output information.
  *
  * Author: Luca
- * Created: 2026/11/30
+ * Modified: 2026/12/10
  */
 
 /*======================================================================
@@ -28,20 +32,20 @@ typedef struct {
  * Engine Calls
  *======================================================================*/
 int init_engine(void);
-// initialize engine
-// loads up the start position
+// initialize engine and load starting position
+// out: 0=success, 1=error
 
 int load_position(const char* fen);
 // load a position from a null terminated fenstring
-// return 0 on success, 1 on failure
+// out: 0=success, 1=error
 
 long long perft(int depth);
 // walk all legal nodes starting from loaded position
-// return total nodes traversed, return -1 on failure
+// out: nodes traversed, -1=error
 
 int search_async(void);
-// start searching on loaded position
-// return 0 if search started succesfully, otherwise return 1
+// start searching loaded position
+// out: 0=success, 1=error
 
 void stop_search(void);
 // stop async search
@@ -50,8 +54,5 @@ Search_Info query_info(void);
 // thread safe
 // get info about running search
 // stats are zeroed during initialization and when search starts
-
-void hash_test(void);
-// temporary code to verifying hashing works
 
 #endif

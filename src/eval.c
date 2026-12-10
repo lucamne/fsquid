@@ -3,15 +3,17 @@
  *
  * piece square table constants, intialization, and helpers
  *======================================================================*/
-static const int SAFE_SQR_VAL = 10;
-static const int MOB_VAL = 2;
-static const int LZY_EVAL_WIN = 40;
+// eval constants
+static const int SAFE_SQR_VAL = 10;    // safe king square score
+static const int MOB_VAL      =  2;    // score per move
+static const int LZY_EVAL_WIN = 40;    // alpha/beta window to trigger full eval
+				       // higher=slower and more accurate
+				       // lower=faster and less accurate
+
 static const int MG_PIECE_VALUES[NUM_PIECE_TYPES_PER_SIDE] = { 
-	82, 337, 365, 477, 1025,  0
-};
+	82, 337, 365, 477, 1025,  0};
 static const int EG_PIECE_VALUES[NUM_PIECE_TYPES_PER_SIDE] = { 
-	94, 281, 297, 512,  936,  0
-};
+	94, 281, 297, 512,  936,  0};
 static const int MAX_PHASE = 24;
 static const int PSQ_PHASE[NUM_PIECE_TYPES] = {
 	0, 1, 1, 2, 4, 0, 0, 1, 1, 2, 4, 0

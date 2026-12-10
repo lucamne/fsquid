@@ -11,19 +11,19 @@
  *======================================================================*/
 #define ASSERT(x) assert((x))
 
-typedef uint64_t U64, Bitboard, Hash;
-typedef uint32_t U32;
-typedef unsigned char u8;
-
+// prevent inlining in profile build
 #ifdef PROFILE
 #ifdef WINDOWS
-#define NOINLINE __declspec(noinline)
+#define NOINLINE __declspec(noinline) 
 #else
 #define NOINLINE
 #endif
 #else
 #define NOINLINE
 #endif
+
+typedef uint64_t U64, Bitboard, Hash;
+typedef uint32_t U32;
 
 #define NUM_SQUARES 64
 #define NUM_FILES 8
@@ -31,14 +31,16 @@ typedef unsigned char u8;
 #define NUM_COLORS 2
 #define WHITE 0u
 #define BLACK 1u
-#define COLOR_OFFSET 6	// BP-WP=6,...,BK-WK=6
+#define COLOR_OFFSET 6                 // int difference between colors
 #define NUM_PIECE_TYPES 12
 #define NUM_PIECE_TYPES_PER_SIDE 6
-typedef enum {WP = 0, WN, WB, WR, WQ, WK, BP, BN, BB, BR, BQ, BK} Piece_Type;
+typedef enum {
+	WP = 0, WN, WB, WR, WQ, WK, 
+	BP, BN, BB, BR, BQ, BK} Piece_Type;
 
-// position info
-// square mapping reference is provided in square_mapping.xlsx
 typedef struct {
+	// bitboard index to square mapping is provided in square_mapping.xlsx
+
 	Bitboard piece_boards[NUM_PIECE_TYPES];  // piece locations
 	Bitboard color_boards[NUM_COLORS];       // union of white/black locations
 	Bitboard occupied_board;                 // union of all locations
@@ -46,32 +48,30 @@ typedef struct {
 	unsigned char ep_act;                    // is en passant square active
 	unsigned char ep_sqr;                    // en passant square
 	unsigned char castle_rights;             // who can castle and where (bitfield)
-	unsigned char halfmoves;
+	unsigned char halfmoves; 
 	unsigned char side_to_move;
 
 	int fullmoves; 
-	Hash hash;
+	Hash hash;                               // unique(ish) position hash
 	
-	// piece square values, updated incrementally during make_move()
-	int psq_mg;
-	int psq_eg;
-	int gamephase;
+	// updated by make_move()
+	int psq_mg;                              // middlegame piece square eval 
+	int psq_eg;                              // endgame piece square eval
+	int gamephase;                           // current game phase
 } Position;
 
 typedef U32 Move;                      // internal move encoding
-// bitfield of move information
-//
-// bits		| data
-// ---------------------------------------------
-// 0-5		= source square
-// 6-11		= destination square
-// 12-15	= source piece type
-// 16		= is a capture
-// 17-20	= captured piece type
-// 21		= is a promotion
-// 22-25	= promotion piece type
-// 26-29 	= castle type
-// 30		= need safety check
+// bits   | data
+// ------------------------------
+// 0-5    = source square
+// 6-11	  = destination square
+// 12-15  = source piece type
+// 16     = is a capture
+// 17-20  = captured piece type
+// 21     = is a promotion
+// 22-25  = promotion piece type
+// 26-29  = castle type
+// 30     = need safety check
 
 // transposition table entry node type
 typedef enum {
@@ -83,14 +83,14 @@ typedef enum {
 
 // transposition table entry
 typedef struct {
-	Hash hash;		       // position hash
+	Hash hash;                     // position hash
 	unsigned char node_type;       // see defines
 	unsigned char depth;           // depth to search of position
 	int score;                     // position eval
 	Move best_move;                // best move in position, 0 if none
 } TT_Entry;
 
-// principle variation
+// principle search variation
 #define MAX_PV_LINE 50
 typedef struct {
 	int num_moves;
@@ -126,7 +126,7 @@ struct FSquid {
  *======================================================================*/
 
 // initialize global state mutexes
-// return 1 on error, return 0 on success
+// out: 0=success, 1=error
 static int init_mut(void) {
 	int o = mtx_init(&GLOBAL.STATS.pv_mut, mtx_plain) == thrd_error;
 	o |= mtx_init(&GLOBAL.pos_mut, mtx_plain) == thrd_error;
@@ -134,25 +134,25 @@ static int init_mut(void) {
 }
 
 // block thread while waiting to lock GLOBAL.pos
-// return 1 on error, return 0 on success
+// out: 0=success, 1=error
 static int lock_position(void) { 
 	return mtx_lock(&GLOBAL.pos_mut) == thrd_error;
 }
 
 // unlock GLOBAL.pos
-// return 1 on error, return 0 on success
+// out: 0=success, 1=error
 static int unlock_position(void) {
 	return mtx_unlock(&GLOBAL.pos_mut) == thrd_error;
 }
 
 // block thread while waiting to lock GLOBAL.STATS.pv
-// return 1 on error, return 0 on success
+// out: 0=success, 1=error
 static int lock_pv(void) { 
 	return mtx_lock(&GLOBAL.STATS.pv_mut) == thrd_error;
 }
 
 // unlock GLOBAL.STATS.pv
-// return 1 on error, return 0 on success
+// out: 0=success, 1=error
 static int unlock_pv(void) {
 	return mtx_unlock(&GLOBAL.STATS.pv_mut) == thrd_error;
 }
@@ -173,7 +173,6 @@ static int unlock_pv(void) {
 #include "move.c"                      // move generation and move making
 #include "search.c"                    // search game tree for best move
 #include "bench.c"                     // benchmarking tools
-#include "debug.c"                     // temp debugging code
 
 /*======================================================================
  * Engine Calls
@@ -184,20 +183,18 @@ int init_engine(void) {
 	init_psq();
 	init_zobrist_keys();
 
+	// init global state
 	GLOBAL = (struct FSquid){0};
-
-	// init mutexes
 	if (init_mut()) return 1;
 
 	// init transposition table
 	ASSERT(!GLOBAL.tt);
 	GLOBAL.tt = NULL;
 	init_tt(75000000);
-	// init_tt(1);
 
+	// load starting position
 	const char* start_fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 	if (load_position(start_fen)) return 1;
-
 	return 0;
 }
 
@@ -208,7 +205,6 @@ int load_position(const char* fen) {
 	if (lock_position()) return 1;
 	GLOBAL.pos = p;
 	if (unlock_position()) return 1;
-
 	return 0;
 }
 
@@ -223,7 +219,7 @@ int search_async(void) {
 	if (GLOBAL.SEARCHING) return 1;
 	GLOBAL.HALT = 0;
 
-	// start thread
+	// start search thread
 	thrd_t search_thrd;
 	int o = thrd_create(
 			&search_thrd, 
