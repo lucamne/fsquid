@@ -1,7 +1,12 @@
 /*======================================================================
  * Evaluation
  *
- * piece square table constants, intialization, and helpers
+ * Position evaluation tools including piece-square tables,
+ * king safety scoring, and mobility scoring. 
+ *
+ * All scoring is in centipawns and is from the side to move's POV 
+ * unless otherwise stated. A higher score is better than a lower score.
+ * A score of 0 means the position is even.
  *======================================================================*/
 
 // eval constants
@@ -163,7 +168,6 @@ static const int* ALL_MG_TABLES[NUM_SQUARES] = {
 	MG_ROOK_TABLE,
 	MG_QUEEN_TABLE,
 	MG_KING_TABLE};
-
 static const int* ALL_EG_TABLES[NUM_SQUARES] = {
 	EG_PAWN_TABLE,
 	EG_KING_TABLE,
@@ -177,20 +181,23 @@ static const int* ALL_EG_TABLES[NUM_SQUARES] = {
 static int PSQ_MG[NUM_PIECE_TYPES][NUM_SQUARES];
 static int PSQ_EG[NUM_PIECE_TYPES][NUM_SQUARES];
 
-// init piece square table, call during engine init
+// init piece square table
+// call at startup
 static void init_psq(void) {
 	for (Piece_Type pt = WP; pt < BP; pt++) {
 		for (int s = 0; s < NUM_SQUARES; s++) {
-			// my constant psq ranks are flipped TODO fix this
+			// my constant psq ranks are flipped for readability
+			// ^56 inverts ranks
 			int ts = s ^ 56;
+
 			// white pieces
 			PSQ_MG[pt][s] = 
 				ALL_MG_TABLES[pt][ts] + MG_PIECE_VALUES[pt]; 
 			PSQ_EG[pt][s] = 
 				ALL_EG_TABLES[pt][ts] + EG_PIECE_VALUES[pt]; 
+
 			// black pieces
-			// ^56 inverts ranks
-			// values are negated for black
+			// values are negated
 			PSQ_MG[pt + COLOR_OFFSET][s] = 
 				-(ALL_MG_TABLES[pt][ts ^ 56] + 
 						MG_PIECE_VALUES[pt]);
@@ -201,35 +208,46 @@ static void init_psq(void) {
 	}
 }
 
+// add piece pt at square sq to piece-square eval held in pos
+// use during make_move() for cheap incremental updates
 static void update_psq_add(Position* pos, Piece_Type pt, int sq) {
 	pos->psq_mg += PSQ_MG[pt][sq];
 	pos->psq_eg += PSQ_EG[pt][sq];
 	pos->gamephase += PSQ_PHASE[pt];
 }
 
+// remove piece pt from square sq to piece-square eval held in pos
+// use during make_move() for cheap incremental updates
 static void update_psq_remove(Position* pos, Piece_Type pt, int sq) {
 	pos->psq_mg -= PSQ_MG[pt][sq];
 	pos->psq_eg -= PSQ_EG[pt][sq];
 	pos->gamephase -= PSQ_PHASE[pt];
 }
 
-// return piece-square eval of position in centipawns from side to move POV
+// return piece-square eval of position interpolated by game phase
 static int psq_eval(const Position* pos) {
 	ASSERT(pos);
 	int phase = pos->gamephase;
-	// in case of early promotions
+	// clamp phase to max
 	if (phase > MAX_PHASE) phase = MAX_PHASE;
-
 	int interp = (pos->psq_mg * phase + pos->psq_eg * (MAX_PHASE - phase)) 
 		/ MAX_PHASE;
-
 	return interp - (2 * interp * pos->side_to_move);
 }
 
-// TODO yuck!!
+
+/*======================================================================
+ * King Safety Evaluation
+ *
+ * Penalize each side based on how many squares surrounding the king
+ * square are attacked. The king square itself is included as well.
+ *======================================================================*/
+
+// "move.c" forward declares
 static Bitboard get_king_targets(int src);
 static int is_square_attacked(const Position* position, int square, int side);
-static int count_pseudo_moves(const Position* p, int side);
+
+// return the overall king safety score
 static int king_safety(const Position* pos) {
 	int score = 0;
 	int side = (int)pos->side_to_move;
@@ -238,31 +256,50 @@ static int king_safety(const Position* pos) {
 	int opp_king_square = get_ls1b(pos->piece_boards[WK + COLOR_OFFSET * opp_side]);
 
 	// serialiaze squares surrounding king
+	// add king square to list
 	Bitboard king_squares = get_king_targets(my_king_square);
 	unsigned int squares[NUM_SQUARES];
 	int num_squares = serialize(
 			king_squares, 
 			squares);
-	// add king square to list
 	squares[num_squares++] = my_king_square;
 
+	// update score
 	for (int i = 0; i < num_squares; i++)
 		score += !is_square_attacked(pos, squares[i], opp_side) * SAFE_SQR_VAL;
 
 	// serialiaze squares opposite king
+	// add king square to list
 	king_squares = get_king_targets(opp_king_square);
 	num_squares = serialize(
 			king_squares, 
 			squares);
-	// add king square to list
 	squares[num_squares++] = opp_king_square;
 
+	// update score
 	for (int i = 0; i < num_squares; i++)
 		score -= !is_square_attacked(pos, squares[i], side) * SAFE_SQR_VAL;
+
 	return score;
 }
 
-// mobility score
+
+/*======================================================================
+ * Mobility Evaluation
+ *
+ * Award a score bonus for each somewhat legal move for each side.
+ * The move counting functions are contained in "move.c" because
+ * the logic is very similar to move generation. 
+ *
+ * For efficiency and convenience some shortcuts are taken so move 
+ * counting will not exactly match the number of 
+ * fully legal or pseudo legal moves.
+ *======================================================================*/
+
+// "move.c" forward declares
+static int count_pseudo_moves(const Position* p, int side);
+
+// return the overall mobility score
 static int mob_score(const Position* p) {
 	int side = p->side_to_move;
 	int c = count_pseudo_moves(p, side);

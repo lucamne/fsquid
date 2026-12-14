@@ -1,7 +1,8 @@
 /*======================================================================
  * Move
  *
- * provides move generation and move making functions
+ * Provides move generation, move making, and move counting functions.
+ * Operates primarily on Move(U32) data type which is defined in "engine.c"
  *======================================================================*/
 #include <string.h>
 
@@ -49,16 +50,15 @@ static const unsigned int castle_rights_updater[NUM_SQUARES] = {
 
 // passed to pack_move to generate a Move bitfield
 typedef struct {
-	int src;
-	int dest;
-	Piece_Type src_pt;
-	int is_cap;
-	Piece_Type cap_pt;
-	int is_promo;
-	Piece_Type promo_pt;
-	unsigned int castle_type;
-	int need_safety_check;		// see if king is in check after move
-					// Bitfield state_field;	// preserves position state field
+	int src;                       // source square
+	int dest;                      // destination square
+	Piece_Type src_pt;             // source piece type
+	int is_cap;                    // is this a capture
+	Piece_Type cap_pt;             // capture piece type
+	int is_promo;                  // is this a promo
+	Piece_Type promo_pt;           // promotion piece type
+	unsigned int castle_type;      // castle move type
+	int need_safety_check;         // is king safety check required
 } Unpacked_Move;
 
 // used in ASSERT calls
@@ -70,7 +70,12 @@ static int is_valid_castle_type(unsigned int castle_type) {
 		castle_type == BQ_CASTLE_TYPE;
 }
 
-/* packed move getters */
+
+/*======================================================================
+ * Move Bitfield 
+ *
+ * Operations for manipulating the Move bitfield and Unpacked_Move struct.
+ *======================================================================*/
 static U32 get_move_src(Move m) {
 	return (m & MOVE_SRC) >> MOVE_SRC_SHIFT;
 }
@@ -107,7 +112,6 @@ static U32 get_move_castle_type(Move m) {
 	return (m & MOVE_CASTLE_TYPE) >> MOVE_CASTLE_TYPE_SHIFT;
 }
 
-/* pack move setters */
 static void set_move_src(Move* m, int square) {
 	ASSERT(m);
 	ASSERT(is_valid_square(square));
@@ -163,14 +167,6 @@ static void set_move_need_safety_check(Move* m, int nsc) {
 	*m |= (U32)nsc << MOVE_NEED_SAFETY_CHECK_SHIFT;
 }
 
-/*
-   static void set_move_state_copy(Move* m, U64 state) {
-   ASSERT(m);
-   ASSERT(!(state >> MOVE_STATE_COPY_SHIFT));
- *m = (*m & ~MOVE_STATE_COPY) | ((U64)state << MOVE_STATE_COPY_SHIFT);
- }
- */
-
 // generate a packed Move bitfield from Unpacked_Move
 NOINLINE static Move pack_move(const Unpacked_Move* m) {
 	ASSERT(is_valid_square(m->src));
@@ -181,9 +177,7 @@ NOINLINE static Move pack_move(const Unpacked_Move* m) {
 	ASSERT(m->cap_pt != WK || m->cap_pt != BK);
 	ASSERT(m->is_promo == 0 || m->is_promo == 1);
 	ASSERT(is_valid_pt(m->promo_pt));
-	ASSERT(
-			!m->is_promo || (
-				m->promo_pt != WP &&
+	ASSERT(!m->is_promo || (m->promo_pt != WP &&
 				m->promo_pt != BP &&
 				m->promo_pt != WK &&
 				m->promo_pt != BK));
@@ -200,7 +194,6 @@ NOINLINE static Move pack_move(const Unpacked_Move* m) {
 	set_move_promo_pt(&move, m->promo_pt);
 	set_move_castle_type(&move, m->castle_type);
 	set_move_need_safety_check(&move, m->need_safety_check);
-	// set_move_state_copy(&move, m->state_field);
 	return move;
 }
 
@@ -208,14 +201,12 @@ NOINLINE static Move pack_move(const Unpacked_Move* m) {
 // moves will be added to index 0 of move_list
 // move is assumed to be a standard capture 
 // 	(not promo, not en_passant, not castle)
-static int add_basic_capture(
-		const Position* position,
-		Move* move_list,
-		Piece_Type pt,
-		int src,
-		Bitboard targets,
-		int need_safety_check) {
-
+static int add_basic_capture(const Position* position,
+		             Move* move_list,
+		             Piece_Type pt,
+		             int src,
+		             Bitboard targets,
+		             int need_safety_check) {
 	ASSERT(position);
 	ASSERT(move_list);
 	ASSERT(is_valid_pt(pt));
@@ -226,28 +217,19 @@ static int add_basic_capture(
 	// serialiaze target bitboard into target array
 	int moves_added = 0;
 	unsigned int target_squares[NUM_SQUARES];
-	int target_count = serialize(
-			targets, 
-			target_squares);
+	int target_count = serialize(targets, target_squares);
 
-	// iterate through target squares, add move to move_list
+	// add targets to move_list
 	for (int j = 0; j < target_count; j++) {
 		int dest = target_squares[j];
 		Piece_Type cap_pt = get_piece_at_square(position, dest);
 		ASSERT(is_valid_pt(cap_pt));
-		ASSERT((pt < BP && cap_pt >= BP) || (pt >= BP && cap_pt < BP));
+		ASSERT((pt < BP && cap_pt >= BP) || 
+		       (pt >= BP && cap_pt < BP));
 
 		Unpacked_Move unpacked_move = {
-			src,
-			dest,
-			pt,
-			1,
-			cap_pt,
-			0,
-			0,
-			0u,
-			need_safety_check
-				//,position->state_field
+			src, dest, pt, 1, cap_pt,
+			0, 0, 0u, need_safety_check
 		};
 		move_list[moves_added++] = pack_move(&unpacked_move);
 	}
@@ -258,18 +240,16 @@ static int add_basic_capture(
 // moves will be added to index 0 of move_list
 // move is assumed to be a quiet move 
 // 	(not promo, not castle)
-static int add_basic_quiet(
-		Move* move_list,
-		Piece_Type pt,
-		int src,
-		Bitboard targets,
-		int need_safety_check) {
-
+static int add_basic_quiet(Move* move_list,
+		           Piece_Type pt,
+		           int src,
+		           Bitboard targets,
+		           int need_safety_check) {
 	ASSERT(move_list);
 	ASSERT(is_valid_pt(pt));
 	ASSERT(is_valid_square(src));
 	ASSERT(!(pt == WP && sq_to_rank(src) == 6) && 
-			!(pt == BP && sq_to_rank(src) == 1));
+	       !(pt == BP && sq_to_rank(src) == 1));
 
 	if (!targets) return 0;
 
@@ -280,21 +260,12 @@ static int add_basic_quiet(
 			targets, 
 			target_squares);
 
-	// iterate through target squares, add move to move_list
+	// add targets to move_list
 	for (int j = 0; j < target_count; j++) {
 		int dest = target_squares[j];
-
 		Unpacked_Move unpacked_move = {
-			src,
-			dest,
-			pt,
-			0,
-			0,
-			0,
-			0,
-			0u,
-			need_safety_check
-				//,position->state_field
+			src, dest, pt, 0, 0, 
+			0, 0, 0u, need_safety_check
 		};
 		move_list[moves_added++] = pack_move(&unpacked_move);
 	}
@@ -303,10 +274,7 @@ static int add_basic_quiet(
 
 // add castle moves if possible
 // does not check for king moving through check (handled by make_move)
-static int add_castle_moves(
-		const Position* position, 
-		Move* move_list) {
-
+static int add_castle_moves(const Position* position, Move* move_list) {
 	ASSERT(position);
 	ASSERT(move_list);
 
@@ -326,56 +294,33 @@ static int add_castle_moves(
 	// add kingside castle if side has the right and intermediate squares
 	// are empty
 	if (king_castle && !(occupied & king_castle_mask)) {
-		ASSERT(
-				(!side_to_move && 
-				 get_piece_at_square(position, 4) == WK) || 
-				(side_to_move && 
-				 get_piece_at_square(position, 60) == BK));
-		ASSERT(
-				(!side_to_move && 
-				 get_piece_at_square(position, 7) == WR) || 
-				(side_to_move && 
-				 get_piece_at_square(position, 63) == BR));
+		ASSERT((!side_to_move && get_piece_at_square(position, 4) == WK) || 
+		       (side_to_move && get_piece_at_square(position, 60) == BK));
+		ASSERT((!side_to_move && get_piece_at_square(position, 7) == WR) || 
+		       (side_to_move && get_piece_at_square(position, 63) == BR));
 
 		Unpacked_Move unpacked_move = {
 			4 + NUM_FILES * (NUM_RANKS - 1) * side_to_move,
 			6 + NUM_FILES * (NUM_RANKS - 1) * side_to_move,
-			pt,
-			0,
-			0,
-			0,
-			0,
-			WK_CASTLE_TYPE << (NUM_COLORS * side_to_move),
-			1
-				//,position->state_field
+			pt, 0, 0, 0, 0,
+			WK_CASTLE_TYPE << (NUM_COLORS * side_to_move), 1
 		};
 		move_list[moves_added++] = pack_move(&unpacked_move);
 	}
+
 	// add queenside castle if side has the right and intermediate squares
 	// are empty
 	if (queen_castle && !(occupied & queen_castle_mask)) {
-		ASSERT(
-				(!side_to_move && 
-				 get_piece_at_square(position, 4) == WK) || 
-				(side_to_move && 
-				 get_piece_at_square(position, 60) == BK));
-		ASSERT(
-				(!side_to_move && 
-				 get_piece_at_square(position, 0) == WR) || 
-				(side_to_move && 
-				 get_piece_at_square(position, 56) == BR));
+		ASSERT((!side_to_move && get_piece_at_square(position, 4) == WK) || 
+		        (side_to_move && get_piece_at_square(position, 60) == BK));
+		ASSERT((!side_to_move && get_piece_at_square(position, 0) == WR) || 
+		        (side_to_move && get_piece_at_square(position, 56) == BR));
 
 		Unpacked_Move unpacked_move = {
 			4 + NUM_FILES * (NUM_RANKS - 1) * side_to_move,
 			2 + NUM_FILES * (NUM_RANKS - 1) * side_to_move,
-			pt,
-			0,
-			0,
-			0,
-			0,
-			WQ_CASTLE_TYPE << (NUM_COLORS * side_to_move),
-			1
-				//,position->state_field
+			pt, 0, 0, 0, 0,
+			WQ_CASTLE_TYPE << (NUM_COLORS * side_to_move), 1
 		};
 		move_list[moves_added++] = pack_move(&unpacked_move);
 	}
@@ -385,14 +330,12 @@ static int add_castle_moves(
 // add a move from a 'targets' bitboard to a move list
 // moves will be added to index 0 of move_list
 // move is assumed to be an en passant capture
-static int add_ep_capture(
-		const Position* position,
-		Move* move_list,
-		Piece_Type pt,
-		int src,
-		Bitboard targets,
-		int need_safety_check) {
-
+static int add_ep_capture(const Position* position,
+		          Move* move_list,
+        	          Piece_Type pt,
+		          int src,
+		          Bitboard targets,
+		          int need_safety_check) {
 	ASSERT(position);
 	ASSERT(move_list);
 	ASSERT(pt == WP || pt == BP);

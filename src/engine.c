@@ -169,8 +169,8 @@ static int unlock_pv(void) {
 #include "eval.c"                      // piece square tables
 #include "position.c"                  // position helpers
 #include "target.c"                    // precomputed target tables
-#include "tt.c"                        // transposition table helpers
 #include "move.c"                      // move generation and move making
+#include "tt.c"                        // transposition table helpers
 #include "search.c"                    // search game tree for best move
 #include "bench.c"                     // benchmarking tools
 
