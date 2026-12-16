@@ -202,11 +202,11 @@ NOINLINE static Move pack_move(const Unpacked_Move* m) {
 // move is assumed to be a standard capture 
 // 	(not promo, not en_passant, not castle)
 static int add_basic_capture(const Position* position,
-		             Move* move_list,
-		             Piece_Type pt,
-		             int src,
-		             Bitboard targets,
-		             int need_safety_check) {
+		                     Move* move_list,
+		                     Piece_Type pt,
+		                     int src,
+		                     Bitboard targets,
+		                     int need_safety_check) {
 	ASSERT(position);
 	ASSERT(move_list);
 	ASSERT(is_valid_pt(pt));
@@ -241,10 +241,10 @@ static int add_basic_capture(const Position* position,
 // move is assumed to be a quiet move 
 // 	(not promo, not castle)
 static int add_basic_quiet(Move* move_list,
-		           Piece_Type pt,
-		           int src,
-		           Bitboard targets,
-		           int need_safety_check) {
+		                   Piece_Type pt,
+		                   int src,
+		                   Bitboard targets,
+		                   int need_safety_check) {
 	ASSERT(move_list);
 	ASSERT(is_valid_pt(pt));
 	ASSERT(is_valid_square(src));
@@ -278,17 +278,17 @@ static int add_castle_moves(const Position* position, Move* move_list) {
 	ASSERT(position);
 	ASSERT(move_list);
 
-	int moves_added = 0;
-	int side_to_move = position->side_to_move;
+	int moves_added   = 0;
+	int side_to_move  = position->side_to_move;
 	Bitboard occupied = position->occupied_board;
-	Piece_Type pt = WK + COLOR_OFFSET * side_to_move;
+	Piece_Type pt     = WK + COLOR_OFFSET * side_to_move;
 
-	Bitboard king_castle_mask = 
-		(Bitboard)0b1100000 << (7 * NUM_FILES * side_to_move);
-	Bitboard queen_castle_mask = 
-		(Bitboard)0b1110 << (7 * NUM_FILES * side_to_move);
+	Bitboard king_castle_mask  = (Bitboard)0b1100000 << 
+                                 (7 * NUM_FILES * side_to_move);
+	Bitboard queen_castle_mask = (Bitboard)0b1110 << 
+                                 (7 * NUM_FILES * side_to_move);
 
-	Bitboard king_castle = get_kingside_castle(position);
+	Bitboard king_castle  = get_kingside_castle(position);
 	Bitboard queen_castle = get_queenside_castle(position);
 
 	// add kingside castle if side has the right and intermediate squares
@@ -312,9 +312,9 @@ static int add_castle_moves(const Position* position, Move* move_list) {
 	// are empty
 	if (queen_castle && !(occupied & queen_castle_mask)) {
 		ASSERT((!side_to_move && get_piece_at_square(position, 4) == WK) || 
-		        (side_to_move && get_piece_at_square(position, 60) == BK));
+		       (side_to_move && get_piece_at_square(position, 60) == BK));
 		ASSERT((!side_to_move && get_piece_at_square(position, 0) == WR) || 
-		        (side_to_move && get_piece_at_square(position, 56) == BR));
+		       (side_to_move && get_piece_at_square(position, 56) == BR));
 
 		Unpacked_Move unpacked_move = {
 			4 + NUM_FILES * (NUM_RANKS - 1) * side_to_move,
@@ -331,11 +331,11 @@ static int add_castle_moves(const Position* position, Move* move_list) {
 // moves will be added to index 0 of move_list
 // move is assumed to be an en passant capture
 static int add_ep_capture(const Position* position,
-		          Move* move_list,
-        	          Piece_Type pt,
-		          int src,
-		          Bitboard targets,
-		          int need_safety_check) {
+		                  Move* move_list,
+        	              Piece_Type pt,
+		                  int src,
+		                  Bitboard targets,
+		                  int need_safety_check) {
 	ASSERT(position);
 	ASSERT(move_list);
 	ASSERT(pt == WP || pt == BP);
@@ -345,24 +345,16 @@ static int add_ep_capture(const Position* position,
 
 	int side_to_move = position->side_to_move;
 	int dest = get_ls1b(targets);
-	Piece_Type cap_pt = get_piece_at_square(
-			position, 
-			dest - NUM_FILES + (2 * NUM_FILES * side_to_move));
+	Piece_Type cap_pt = get_piece_at_square(position, 
+                                            dest - NUM_FILES + 
+						                    (2 * NUM_FILES * side_to_move));
 
 	ASSERT(dest == position->ep_sqr);
 	ASSERT(cap_pt == WP || cap_pt == BP);
 
 	Unpacked_Move unpacked_move = {
-		src,
-		dest,
-		pt,
-		1,
-		cap_pt,
-		0,
-		0,
-		0u,
-		need_safety_check
-			//,position->state_field
+		src, dest, pt, 1, cap_pt,
+		0, 0, 0u, need_safety_check
 	};
 	*move_list = pack_move(&unpacked_move);
 	return 1;
@@ -371,29 +363,25 @@ static int add_ep_capture(const Position* position,
 // add a move from a 'targets' bitboard to a move list
 // moves will be added to index 0 of move_list
 // move is assumed to be a pawn promotion capture 
-static int add_promo_capture(
-		const Position* position,
-		Move* move_list,
-		Piece_Type pt,
-		int src,
-		Bitboard targets,
-		int need_safety_check) {
-
+static int add_promo_capture(const Position* position,
+		                     Move* move_list,
+		                     Piece_Type pt,
+		                     int src,
+		                     Bitboard targets,
+		                     int need_safety_check) {
 	ASSERT(position);
 	ASSERT(move_list);
 	ASSERT(pt == WP || pt == BP);
 	ASSERT(is_valid_square(src));
 	ASSERT((pt == WP && sq_to_rank(src) == 6) || 
-			(pt == BP && sq_to_rank(src) == 1));
+	       (pt == BP && sq_to_rank(src) == 1));
 
 	if (!targets) return 0;
 
 	// serialiaze target bitboard into target array
 	int moves_added = 0;
 	unsigned int target_squares[NUM_SQUARES];
-	int target_count = serialize(
-			targets, 
-			target_squares);
+	int target_count = serialize(targets, target_squares);
 
 	// iterate through target squares, add move to move_list
 	for (int j = 0; j < target_count; j++) {
@@ -404,26 +392,19 @@ static int add_promo_capture(
 		// insert move for each promo type
 		int color_offset = COLOR_OFFSET * position->side_to_move;
 		Unpacked_Move unpacked_move = {
-			src,
-			dest,
-			pt,
-			1,
-			cap_pt,
-			1,
-			WQ + color_offset,
-			0u,
-			need_safety_check
-				//,position->state_field
+			src, dest, pt, 1, cap_pt,
+			1, WQ + color_offset,
+			0u, need_safety_check
 		};
 		move_list[moves_added++] = pack_move(&unpacked_move);
 
-		unpacked_move.promo_pt = WR + color_offset;
+		unpacked_move.promo_pt   = WR + color_offset;
 		move_list[moves_added++] = pack_move(&unpacked_move);
 
-		unpacked_move.promo_pt = WB + color_offset;
+		unpacked_move.promo_pt   = WB + color_offset;
 		move_list[moves_added++] = pack_move(&unpacked_move);
 
-		unpacked_move.promo_pt = WN + color_offset;
+		unpacked_move.promo_pt   = WN + color_offset;
 		move_list[moves_added++] = pack_move(&unpacked_move);
 	}
 	return moves_added;
@@ -432,29 +413,25 @@ static int add_promo_capture(
 // add a move from a 'targets' bitboard to a move list
 // moves will be added to index 0 of move_list
 // move is assumed to be a pawn promotion quiet move (not a capture) 
-static int add_promo_quiet(
-		const Position* position,
-		Move* move_list,
-		Piece_Type pt,
-		int src,
-		Bitboard targets,
-		int need_safety_check) {
-
+static int add_promo_quiet(const Position* position,
+		                   Move* move_list,
+		                   Piece_Type pt,
+		                   int src,
+		                   Bitboard targets,
+		                   int need_safety_check) {
 	ASSERT(position);
 	ASSERT(move_list);
 	ASSERT(pt == WP || pt == BP);
 	ASSERT(is_valid_square(src));
 	ASSERT((pt == WP && sq_to_rank(src) == 6) || 
-			(pt == BP && sq_to_rank(src) == 1));
+		   (pt == BP && sq_to_rank(src) == 1));
 
 	if (!targets) return 0;
 
 	// serialiaze target bitboard into target array
 	int moves_added = 0;
 	unsigned int target_squares[NUM_SQUARES];
-	int target_count = serialize(
-			targets, 
-			target_squares);
+	int target_count = serialize(targets, target_squares);
 
 	// iterate through target squares, add move to move_list
 	for (int j = 0; j < target_count; j++) {
@@ -463,26 +440,19 @@ static int add_promo_quiet(
 		// insert move for each promo type
 		int color_offset = COLOR_OFFSET * position->side_to_move;
 		Unpacked_Move unpacked_move = {
-			src,
-			dest,
-			pt,
-			0,
-			0,
-			1,
-			WQ + color_offset,
-			0u,
-			need_safety_check
-				//,position->state_field
+			src, dest, pt, 0, 0,
+			1, WQ + color_offset,
+			0u, need_safety_check
 		};
 		move_list[moves_added++] = pack_move(&unpacked_move);
 
-		unpacked_move.promo_pt = WR + color_offset;
+		unpacked_move.promo_pt   = WR + color_offset;
 		move_list[moves_added++] = pack_move(&unpacked_move);
 
-		unpacked_move.promo_pt = WB + color_offset;
+		unpacked_move.promo_pt   = WB + color_offset;
 		move_list[moves_added++] = pack_move(&unpacked_move);
 
-		unpacked_move.promo_pt = WN + color_offset;
+		unpacked_move.promo_pt   = WN + color_offset;
 		move_list[moves_added++] = pack_move(&unpacked_move);
 	}
 	return moves_added;
@@ -490,24 +460,22 @@ static int add_promo_quiet(
 
 // generate king moves and add to either tactical or quiet move list
 // update num_ values
-static void gen_king_moves(
-		const Position* position, 
-		Move* tact_moves, 
-		Move* quiet_moves, 
-		int* num_tact_moves, 
-		int* num_quiet_moves,
-		Bitboard opp_disjoint_targets) {
-
+static void gen_king_moves(const Position* position, 
+	                       Move* tact_moves, 
+		                   Move* quiet_moves, 
+		                   int* num_tact_moves, 
+		                   int* num_quiet_moves,
+		                   Bitboard opp_disjoint_targets) {
 	ASSERT(position);
 	ASSERT(tact_moves);
 	ASSERT(quiet_moves);
 	ASSERT(num_tact_moves);
 	ASSERT(num_quiet_moves);
 
-	int side_to_move = (int)position->side_to_move;
-	Piece_Type pt = WK + side_to_move * COLOR_OFFSET;
+	int side_to_move           = (int)position->side_to_move;
+	Piece_Type pt              = WK + side_to_move * COLOR_OFFSET;
 	Bitboard same_color_pieces = position->color_boards[side_to_move];
-	Bitboard opp_color_pieces = position->color_boards[side_to_move ^ 1u];
+	Bitboard opp_color_pieces  = position->color_boards[side_to_move ^ 1u];
 
 	ASSERT(position->piece_boards[pt]);
 	int src = get_ls1b(position->piece_boards[pt]);
@@ -518,40 +486,30 @@ static void gen_king_moves(
 	// remove squares where king is definitely in check
 	targets &= ~opp_disjoint_targets;
 	Bitboard capture_targets = targets & opp_color_pieces;
-	Bitboard quiet_targets = targets ^ capture_targets;
+	Bitboard quiet_targets   = targets ^ capture_targets;
 
-	*num_tact_moves += add_basic_capture(
-			position, 
-			tact_moves + *num_tact_moves,
-			pt, 
-			src,
-			capture_targets,
-			1);
+	*num_tact_moves += add_basic_capture(position, 
+                                         tact_moves + *num_tact_moves,
+			                             pt, src, capture_targets, 1);
 
-	*num_quiet_moves += add_basic_quiet(
-			quiet_moves + *num_quiet_moves,
-			pt, 
-			src,
-			quiet_targets,
-			1);
+	*num_quiet_moves += add_basic_quiet(quiet_moves + *num_quiet_moves, 
+                                        pt, src, quiet_targets, 1);
 
 	if (!get_bit(opp_disjoint_targets, src)) {
-		*num_quiet_moves += add_castle_moves(
-				position, quiet_moves + *num_quiet_moves);
+		*num_quiet_moves += add_castle_moves(position, 
+                                             quiet_moves + *num_quiet_moves);
 	}
 }
 
-static int count_king_moves(
-		const Position* position, 
-		int side,
-		Bitboard opp_disjoint_targets) {
-
+static int count_king_moves(const Position* position, 
+		                    int side,
+		                    Bitboard opp_disjoint_targets) {
 	ASSERT(position);
-	int mc = 0;
 
-	Piece_Type pt = WK + side * COLOR_OFFSET;
+	int mc                     = 0;
+	Piece_Type pt              = WK + side * COLOR_OFFSET;
 	Bitboard same_color_pieces = position->color_boards[side];
-	Bitboard opp_color_pieces = position->color_boards[side ^ 1u];
+	Bitboard opp_color_pieces  = position->color_boards[side ^ 1u];
 
 	ASSERT(position->piece_boards[pt]);
 	int src = get_ls1b(position->piece_boards[pt]);

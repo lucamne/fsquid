@@ -16,16 +16,14 @@
 /*======================================================================
  * Public Types
  *======================================================================*/
-// move in long algebraic notation
-typedef char AMove[6];
+typedef char AMove[6];             // move in long algebraic notation
 
-// information gathered during search
 typedef struct {
 	int depth;                     // search depth in plies
 	unsigned long long nodes;      // total nodes searched
 	int score;                     // centipawn score engine perspective
 	AMove pv[50];                  // current best variation
-	int pvc;	               // number of moves in best variation
+	int pvc;	                   // number of moves in best variation
 } Search_Info;
 
 /*======================================================================

@@ -66,6 +66,5 @@ static void set_field(U64* u, U64 value, int w, int b) {
 	ASSERT(value >> w == 0u);
 	// zero field in U64
 	*u &= ~((((U64)1u << w) - 1) << b);
-	// set field
 	*u |= value << b;
 }

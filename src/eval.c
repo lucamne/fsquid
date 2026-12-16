@@ -13,8 +13,8 @@
 static const int SAFE_SQR_VAL = 10;    // safe king square score
 static const int MOB_VAL      =  2;    // score per move
 static const int LZY_EVAL_WIN = 40;    // alpha/beta window to trigger full eval
-				       // higher=slower and more accurate
-				       // lower=faster and less accurate
+				                       // higher=slower and more accurate
+                                       // lower=faster and less accurate
 
 /*======================================================================
  * Piece-Square Evaluation
@@ -191,19 +191,15 @@ static void init_psq(void) {
 			int ts = s ^ 56;
 
 			// white pieces
-			PSQ_MG[pt][s] = 
-				ALL_MG_TABLES[pt][ts] + MG_PIECE_VALUES[pt]; 
-			PSQ_EG[pt][s] = 
-				ALL_EG_TABLES[pt][ts] + EG_PIECE_VALUES[pt]; 
+			PSQ_MG[pt][s] = ALL_MG_TABLES[pt][ts] + MG_PIECE_VALUES[pt]; 
+			PSQ_EG[pt][s] = ALL_EG_TABLES[pt][ts] + EG_PIECE_VALUES[pt]; 
 
 			// black pieces
 			// values are negated
-			PSQ_MG[pt + COLOR_OFFSET][s] = 
-				-(ALL_MG_TABLES[pt][ts ^ 56] + 
-						MG_PIECE_VALUES[pt]);
-			PSQ_EG[pt + COLOR_OFFSET][s] = 
-				-(ALL_EG_TABLES[pt][ts ^ 56] + 
-						EG_PIECE_VALUES[pt]); 
+			PSQ_MG[pt + COLOR_OFFSET][s] = -(ALL_MG_TABLES[pt][ts ^ 56] + 
+				                           MG_PIECE_VALUES[pt]);
+			PSQ_EG[pt + COLOR_OFFSET][s] = -(ALL_EG_TABLES[pt][ts ^ 56] + 
+						                   EG_PIECE_VALUES[pt]); 
 		}
 	}
 }
@@ -211,16 +207,16 @@ static void init_psq(void) {
 // add piece pt at square sq to piece-square eval held in pos
 // use during make_move() for cheap incremental updates
 static void update_psq_add(Position* pos, Piece_Type pt, int sq) {
-	pos->psq_mg += PSQ_MG[pt][sq];
-	pos->psq_eg += PSQ_EG[pt][sq];
+	pos->psq_mg    += PSQ_MG[pt][sq];
+	pos->psq_eg    += PSQ_EG[pt][sq];
 	pos->gamephase += PSQ_PHASE[pt];
 }
 
 // remove piece pt from square sq to piece-square eval held in pos
 // use during make_move() for cheap incremental updates
 static void update_psq_remove(Position* pos, Piece_Type pt, int sq) {
-	pos->psq_mg -= PSQ_MG[pt][sq];
-	pos->psq_eg -= PSQ_EG[pt][sq];
+	pos->psq_mg    -= PSQ_MG[pt][sq];
+	pos->psq_eg    -= PSQ_EG[pt][sq];
 	pos->gamephase -= PSQ_PHASE[pt];
 }
 
@@ -231,7 +227,7 @@ static int psq_eval(const Position* pos) {
 	// clamp phase to max
 	if (phase > MAX_PHASE) phase = MAX_PHASE;
 	int interp = (pos->psq_mg * phase + pos->psq_eg * (MAX_PHASE - phase)) 
-		/ MAX_PHASE;
+		         / MAX_PHASE;
 	return interp - (2 * interp * pos->side_to_move);
 }
 
@@ -259,9 +255,7 @@ static int king_safety(const Position* pos) {
 	// add king square to list
 	Bitboard king_squares = get_king_targets(my_king_square);
 	unsigned int squares[NUM_SQUARES];
-	int num_squares = serialize(
-			king_squares, 
-			squares);
+	int num_squares = serialize(king_squares, squares);
 	squares[num_squares++] = my_king_square;
 
 	// update score
@@ -271,9 +265,7 @@ static int king_safety(const Position* pos) {
 	// serialiaze squares opposite king
 	// add king square to list
 	king_squares = get_king_targets(opp_king_square);
-	num_squares = serialize(
-			king_squares, 
-			squares);
+	num_squares = serialize(king_squares, squares);
 	squares[num_squares++] = opp_king_square;
 
 	// update score
