@@ -1417,10 +1417,8 @@ static int gen_pseudo_tactical_moves(Move* move_list, const Position* position) 
 	ASSERT(move_list);
 	ASSERT(position);
 
-	int side_to_move = (int)position->side_to_move;
-	int opp_side     = side_to_move ^ 1u;
-
-	Move tact_moves[MOVE_LIST_SIZE];
+	int side_to_move   = (int)position->side_to_move;
+	int opp_side       = side_to_move ^ 1u;
 	int num_tact_moves = 0;
 
 	Bitboard king_square = position->piece_boards[WK + COLOR_OFFSET * side_to_move];
@@ -1437,32 +1435,30 @@ static int gen_pseudo_tactical_moves(Move* move_list, const Position* position) 
 
 	gen_tactical_pawn_moves(
 			position, 
-			tact_moves, 
+			move_list, 
 			&num_tact_moves, 
 			king_in_check,
 			king_xrayed);
 	gen_knight_captures(
 			position, 
-			tact_moves, 
+			move_list, 
 			&num_tact_moves, 
 			king_in_check,
 			king_xrayed);
 	gen_sliding_captures(
 			position, 
-			tact_moves, 
+			move_list, 
 			&num_tact_moves, 
 			king_in_check,
 			king_xrayed);
 	gen_tactical_king_moves(
 			position, 
-			tact_moves, 
+			move_list, 
 			&num_tact_moves, 
 			opp_disjoint_targets);
 
 	// apply move ordering
-	sort_moves(tact_moves, num_tact_moves);
-
-	memcpy(move_list, tact_moves, num_tact_moves * sizeof(Move));
+	sort_moves(move_list, num_tact_moves);
 	return num_tact_moves;
 }
 
@@ -1786,27 +1782,30 @@ static int count_pseudo_moves(const Position* p, int side) {
 }
 
 
+/*======================================================================
+ * Move Making
+ *
+ * Apply a Move bitfield to a position. The engine currently operates
+ * on a copy-make scheme so there is no need for unmaking functions
+ *======================================================================*/
+
 // swap source piece from src to dest, handle castling as well
 // could be used to make or unmake move
-// updates lazy eval as well
+// updates piece-square values as well
 NOINLINE static void make_move_update_bitboards(Position* position, Move move) {
-	const int side_to_move = (int)position->side_to_move;
-	const int src = (int)get_move_src(move);
-	const int dest = (int)get_move_dest(move);
-	const Piece_Type src_pt = get_move_src_pt(move);
+	const int side_to_move         = (int)position->side_to_move;
+	const int src                  = (int)get_move_src(move);
+	const int dest                 = (int)get_move_dest(move);
+	const Piece_Type src_pt        = get_move_src_pt(move);
 	const unsigned int castle_type = (unsigned int)get_move_castle_type(move);
-	Bitboard* const piece_boards = position->piece_boards;
+	Bitboard* const piece_boards   = position->piece_boards;
 
 	// dest piece is the same as source piece unless move is a promo
 	Piece_Type dest_pt = src_pt; 
 	if (get_move_is_promo(move)) {
 		dest_pt = get_move_promo_pt(move);
 		ASSERT(is_valid_pt(dest_pt));
-		ASSERT(
-				dest_pt != WK || 
-				dest_pt != BK || 
-				dest_pt != WP || 
-				dest_pt != BP);
+		ASSERT(dest_pt != WK || dest_pt != BK || dest_pt != WP || dest_pt != BP);
 
 	}
 
@@ -1818,12 +1817,12 @@ NOINLINE static void make_move_update_bitboards(Position* position, Move move) {
 
 	// flip source piece
 	Bitboard src_swapper = (Bitboard)1u << src;
-	piece_boards[src_pt] ^= src_swapper;
+	piece_boards[src_pt]                 ^= src_swapper;
 	position->color_boards[side_to_move] ^= src_swapper;
 
 	// flip dest piece 
 	Bitboard dest_swapper = (Bitboard)1u << dest;
-	piece_boards[dest_pt] ^= dest_swapper;
+	piece_boards[dest_pt]                ^= dest_swapper;
 	position->color_boards[side_to_move] ^= dest_swapper;
 
 	// eval updates
@@ -1836,54 +1835,55 @@ NOINLINE static void make_move_update_bitboards(Position* position, Move move) {
 
 	// update rook bitboards for a castle move
 	// king is handled through src and dest fields
-	const Bitboard krook_swap = (Bitboard)0b10100000u;
-	const Bitboard qrook_swap = (Bitboard)0b1001;
+	const Bitboard krook_swap    = (Bitboard)0b10100000u;
+	const Bitboard qrook_swap    = (Bitboard)0b1001;
 	const int black_castle_shift = NUM_FILES * (NUM_RANKS - 1);
-	const int WKR = 7;
-	const int WQR = 0;
-	const int BKR = 63;
-	const int BQR = 56;
+	const int WKR                = 7;
+	const int WQR                = 0;
+	const int BKR                = 63;
+	const int BQR                = 56;
 
 	if (castle_type) {
 		ASSERT(src_pt == WK + COLOR_OFFSET * side_to_move);
 
-		int rook_src = 0;
-		int rook_dest = 0;
+		int rook_src          = 0;
+		int rook_dest         = 0;
 		Bitboard rook_swapper = 0u;
+
 		switch (castle_type) {
 			case WK_CASTLE_TYPE:
 				ASSERT(!side_to_move);
 				rook_swapper = krook_swap;
-				rook_src = WKR;
-				rook_dest = WKR - 2;
+				rook_src     = WKR;
+				rook_dest    = WKR - 2;
 				break;
 
 			case WQ_CASTLE_TYPE:
 				ASSERT(!side_to_move);
 				rook_swapper = qrook_swap;
-				rook_src = WQR;
-				rook_dest = WQR + 3;
+				rook_src     = WQR;
+				rook_dest    = WQR + 3;
 				break;
 
 			case BK_CASTLE_TYPE:
 				ASSERT(side_to_move);
 				rook_swapper = krook_swap << black_castle_shift;
-				rook_src = BKR;
-				rook_dest = BKR - 2;
+				rook_src     = BKR;
+				rook_dest    = BKR - 2;
 				break;
 
 			case BQ_CASTLE_TYPE:
 				ASSERT(side_to_move);
 				rook_swapper = qrook_swap << black_castle_shift;
-				rook_src = BQR;
-				rook_dest = BQR + 3;
+				rook_src     = BQR;
+				rook_dest    = BQR + 3;
 				break;
 			default:
 				ASSERT(0);
 		}
 		// flip rooks
 		Piece_Type rook_pt = WR + COLOR_OFFSET * side_to_move;
-		piece_boards[rook_pt] ^= rook_swapper;
+		piece_boards[rook_pt]                ^= rook_swapper;
 		position->color_boards[side_to_move] ^= rook_swapper;
 
 		// update eval
@@ -1895,7 +1895,7 @@ NOINLINE static void make_move_update_bitboards(Position* position, Move move) {
 		hash_piece(position, rook_pt, rook_dest);
 
 	} else if (get_move_is_capture(move)) {
-		int cap_square = dest;
+		int cap_square    = dest;
 		Piece_Type cap_pt = get_move_cap_pt(move);
 		ASSERT(is_valid_pt(cap_pt));
 
@@ -1903,18 +1903,14 @@ NOINLINE static void make_move_update_bitboards(Position* position, Move move) {
 		if (position->ep_act) {
 			int ep_square = position->ep_sqr;
 			if (dest == ep_square) {
-				ASSERT(src_pt == (int)(WP + COLOR_OFFSET * 
-							side_to_move));
-				ASSERT(cap_pt == (int)(WP + COLOR_OFFSET * 
-							(side_to_move ^ 1u)));
-
-				cap_square += -NUM_FILES + 
-					(2 * NUM_FILES * side_to_move);
+				ASSERT(src_pt == (int)(WP + COLOR_OFFSET * side_to_move));
+				ASSERT(cap_pt == (int)(WP + COLOR_OFFSET * (side_to_move ^ 1u)));
+				cap_square += -NUM_FILES + (2 * NUM_FILES * side_to_move);
 			}
 		}
 		// flip capture piece
 		Bitboard cap_swapper = (Bitboard)1u << cap_square;
-		piece_boards[cap_pt] ^= cap_swapper;
+		piece_boards[cap_pt]                      ^= cap_swapper;
 		position->color_boards[side_to_move ^ 1u] ^= cap_swapper;
 
 		// eval update
@@ -1924,36 +1920,9 @@ NOINLINE static void make_move_update_bitboards(Position* position, Move move) {
 		hash_piece(position, cap_pt, cap_square);
 	}
 	position->occupied_board = position->color_boards[WHITE] | 
-		position->color_boards[BLACK];
+		                       position->color_boards[BLACK];
 
-	// catch some nasty bugs
-	ASSERT(position->color_boards[0] == (position->piece_boards[WP] |
-				position->piece_boards[WN] |
-				position->piece_boards[WB] |
-				position->piece_boards[WR] |
-				position->piece_boards[WQ] |
-				position->piece_boards[WK]
-				));
-	ASSERT(position->color_boards[1] == (position->piece_boards[BP] |
-				position->piece_boards[BN] |
-				position->piece_boards[BB] |
-				position->piece_boards[BR] |
-				position->piece_boards[BQ] |
-				position->piece_boards[BK]
-				));
-	ASSERT(position->occupied_board == (position->piece_boards[WP] |
-				position->piece_boards[WN] |
-				position->piece_boards[WB] |
-				position->piece_boards[WR] |
-				position->piece_boards[WQ] |
-				position->piece_boards[WK] |
-				position->piece_boards[BP] |
-				position->piece_boards[BN] |
-				position->piece_boards[BB] |
-				position->piece_boards[BR] |
-				position->piece_boards[BQ] |
-				position->piece_boards[BK]
-				));
+    VALIDATE(position);
 }
 
 // return 1 if square is attacked by side, 0 if not
@@ -1962,7 +1931,7 @@ static int is_square_attacked(const Position* position, int square, int side) {
 	ASSERT(is_valid_square(square));
 	ASSERT(side == WHITE || side == BLACK);
 
-	Bitboard occupied = position->occupied_board;
+	Bitboard occupied            = position->occupied_board;
 	const Bitboard* piece_boards = position->piece_boards;
 	Bitboard targets;
 	Piece_Type pt0, pt1;
@@ -1972,33 +1941,35 @@ static int is_square_attacked(const Position* position, int square, int side) {
 	// same type, then the square is attacked because that
 	// piece could attack the square to test as well.
 
-	// disjoint
 	// knights
-	pt0 = WN + COLOR_OFFSET * side;
+	pt0     = WN + COLOR_OFFSET * side;
 	targets = get_knight_targets(square);
 	if (piece_boards[pt0] & targets) return 1;
+
 	// king
-	pt0 = WK + COLOR_OFFSET * side;
+	pt0     = WK + COLOR_OFFSET * side;
 	targets = get_king_targets(square);
 	if (piece_boards[pt0] & targets) return 1;
+
 	// pawns
-	pt0 = WP + COLOR_OFFSET * side;
+	pt0     = WP + COLOR_OFFSET * side;
 	targets = get_pawn_capture_targets(side ^ 1u, square);
 	if (piece_boards[pt0] & targets) return 1;
 
 	// straight line sliders
 	// only check if rooks or queens are on the board
-	pt0 = WR + COLOR_OFFSET * side;
-	pt1 = WQ + COLOR_OFFSET * side;
+	pt0                          = WR + COLOR_OFFSET * side;
+	pt1                          = WQ + COLOR_OFFSET * side;
 	Bitboard straight_line_board = piece_boards[pt0] | piece_boards[pt1];
 
-	const Ray_Targets* ray_up = get_ray_up(square);
-	const Ray_Targets* ray_down = get_ray_down(square);
-	const Ray_Targets* ray_left = get_ray_left(square);
+	const Ray_Targets* ray_up    = get_ray_up(square);
+	const Ray_Targets* ray_down  = get_ray_down(square);
+	const Ray_Targets* ray_left  = get_ray_left(square);
 	const Ray_Targets* ray_right = get_ray_right(square);
-	Bitboard straight_rays = 
-		ray_up->ray_mask | ray_down->ray_mask | 
-		ray_left->ray_mask | ray_right->ray_mask;
+	Bitboard straight_rays       = ray_up->ray_mask   | 
+                                   ray_down->ray_mask | 
+		                           ray_left->ray_mask | 
+                                   ray_right->ray_mask;
 
 	// continue test if straight rays intersect with a rook or queen
 	if (straight_rays & straight_line_board) {
@@ -2037,17 +2008,18 @@ static int is_square_attacked(const Position* position, int square, int side) {
 
 	// diagonal sliders
 	// only check if bishops or queens are on the board
-	pt0 = WB + COLOR_OFFSET * side;
-	pt1 = WQ + COLOR_OFFSET * side;
+	pt0                     = WB + COLOR_OFFSET * side;
+	pt1                     = WQ + COLOR_OFFSET * side;
 	Bitboard diagonal_board = piece_boards[pt0] | piece_boards[pt1];
 
-	const Ray_Targets* ray_up_right = get_ray_up_right(square);
-	const Ray_Targets* ray_up_left = get_ray_up_left(square);
+	const Ray_Targets* ray_up_right   = get_ray_up_right(square);
+	const Ray_Targets* ray_up_left    = get_ray_up_left(square);
 	const Ray_Targets* ray_down_right = get_ray_down_right(square);
-	const Ray_Targets* ray_down_left = get_ray_down_left(square);
-	Bitboard diag_rays = 
-		ray_up_right->ray_mask | ray_up_left->ray_mask | 
-		ray_down_right->ray_mask | ray_down_left->ray_mask;
+	const Ray_Targets* ray_down_left  = get_ray_down_left(square);
+	Bitboard diag_rays                = ray_up_right->ray_mask   | 
+                                        ray_up_left->ray_mask    | 
+		                                ray_down_right->ray_mask | 
+                                        ray_down_left->ray_mask;
 
 	// continue test if diagonal rays intersect with a bishop or queen
 	if (diag_rays & diagonal_board) {
@@ -2092,67 +2064,55 @@ NOINLINE static int make_move(Position* position, Move move) {
 	ASSERT(position);
 
 	Piece_Type src_pt = get_move_src_pt(move);
-	int side_to_move = position->side_to_move;
-	int src = (int)get_move_src(move);
-	int dest = (int)get_move_dest(move);
+	int side_to_move  = position->side_to_move;
+	int src           = (int)get_move_src(move);
+	int dest          = (int)get_move_dest(move);
 
 	// swap src and dest on bitboards
 	make_move_update_bitboards(position, move);
 
 	// safety check if needed
 	if (get_move_need_safety_check(move)) {
-		int king_square = 
-			get_ls1b(position->piece_boards[WK + COLOR_OFFSET * side_to_move]);
-		if (is_square_attacked(position, king_square, side_to_move ^ 1u)) {
-			// make_move_update_bitboards(position, move);
+        Piece_Type kpt  = WK + COLOR_OFFSET * side_to_move;
+		int king_square = get_ls1b(position->piece_boards[kpt]);
+		if (is_square_attacked(position, king_square, side_to_move ^ 1u))
 			return 1;
-		}
 	}
 
 	// test castle move is fully legal
 	const int WK_SQUARE = 4;
 	const int BK_SQUARE = 60;
-	U64 castle_type = get_move_castle_type(move);
+	U64 castle_type     = get_move_castle_type(move);
 	if (castle_type) {
 		// can't castle out of check
-		if (is_square_attacked(position, src, !side_to_move)) { 
-			// make_move_update_bitboards(position, move);
+		if (is_square_attacked(position, src, !side_to_move))
 			return 1;
-		}
 
 		switch (castle_type) {
 			case WK_CASTLE_TYPE:
 				ASSERT(!side_to_move);
-
 				if (is_square_attacked(position, WK_SQUARE + 1, BLACK)) {
-					// make_move_update_bitboards(position, move);
 					return 1;
 				}
 				break;
 
 			case WQ_CASTLE_TYPE:
 				ASSERT(!side_to_move);
-
 				if (is_square_attacked(position, WK_SQUARE - 1, BLACK)) {
-					// make_move_update_bitboards(position, move);
 					return 1;
 				}
 				break;
 
 			case BK_CASTLE_TYPE:
 				ASSERT(side_to_move);
-
 				if (is_square_attacked(position, BK_SQUARE + 1, WHITE)) {
-					// make_move_update_bitboards(position, move);
 					return 1;
 				}
 				break;
 
 			case BQ_CASTLE_TYPE:
 				ASSERT(side_to_move);
-
 				if (is_square_attacked(position, BK_SQUARE - 1, WHITE)) {
-					// make_move_update_bitboards(position, move);
 					return 1;
 				}
 				break;
@@ -2166,12 +2126,13 @@ NOINLINE static int make_move(Position* position, Move move) {
 
 	// incremental updates
 	ASSERT(side_to_move == 1 || side_to_move == 0);
-	position->fullmoves += side_to_move;
+	position->fullmoves    += side_to_move;
 	position->side_to_move ^= 1u;
 
 	// update ep square
 	if (src_pt == WP + COLOR_OFFSET * side_to_move &&
-			dest - (src - 4 * NUM_FILES * side_to_move) == 2 * NUM_FILES) {
+		dest - (src - 4 * NUM_FILES * side_to_move) == 2 * NUM_FILES) {
+
 		position->ep_act = 1u;
 		position->ep_sqr = (unsigned char)(dest - NUM_FILES + (2 * NUM_FILES * side_to_move));
 	} else {
@@ -2222,25 +2183,11 @@ static void move_to_amove(AMove am, Move m) {
 	if (get_move_is_promo(m)) {
 		char c;
 		switch(get_move_promo_pt(m)) {
-			case WQ:
-			case BQ:
-				c = 'q';
-				break;
-			case WR:
-			case BR:
-				c = 'r';
-				break;
-			case WB:
-			case BB:
-				c = 'b';
-				break;
-			case WN:
-			case BN:
-				c = 'n';
-				break;
-			default:
-				ASSERT(0);
-				c = ' ';
+			case WQ: case BQ:   c = 'q'; break;
+			case WR: case BR:   c = 'r'; break;
+			case WB: case BB:   c = 'b'; break;
+			case WN: case BN:   c = 'n'; break;
+			default: ASSERT(0); c = ' ';
 		}
 		am[4] = c;
 		am[5] = '\0';

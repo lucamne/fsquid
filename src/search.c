@@ -1,25 +1,23 @@
 /*======================================================================
  * Search
  *
- * find optimal path using alpha beta pruning
- * uses a transposition table, asp windows, iterative deepening,
- * 	and quiet search
+ * Find optimal path using alpha beta pruning.
+ * Incorporates a transposition table, asp windows, iterative deepening,
+ * and a quiet search.
  *======================================================================*/
-#define MAX_HALFMOVES 100	// max halfmoves before position is a draw
+// max halfmoves before position is a draw
+#define MAX_HALFMOVES 100	           
 static const int INF = 999999;
 
-// records position history for drawa by repetition checking
+// records position history for draws by repetition checking
 typedef struct {
 	U64 positions[MAX_HALFMOVES];
 	int num_positions;
 } History;
 
-// recursively look for a position with no captures or promotions, then evaluate
-static int quiesce(
-		const Position* pos, 
-		int alpha, 
-		int beta) {
-
+// recursively look for a position with no captures or promotions
+// return evaluation of the quiet position in centipawns
+static int quiesce(const Position* pos, int alpha, int beta) {
 	VALIDATE(pos);
 
 	// get starting eval and assume there is a move
@@ -37,23 +35,22 @@ static int quiesce(
 		if (make_move(&copy_pos, move_list[i])) continue;
 
 		int score = -quiesce(&copy_pos, -beta, -alpha);
-
-		if (score >= beta) return score;
-		if (score > alpha) alpha = score;
+		if (score >= beta)     return score;
+		if (score > alpha)     alpha = score;
 		if (score > stand_pat) stand_pat = score;
 	}
 	return stand_pat;
 }
 
 // recursive implementation of alpha beta pruning using negamax framework
-static int ab_nega(
-		const Position* pos, 
-		int depth, 
-		int alpha, 
-		int beta, 
-		PV_Line* pv,
-		History* hist) {
-
+// update GLOBAL stats
+// populate pv with principle variation
+static int ab_nega(const Position* pos, 
+		           int depth, 
+		           int alpha, 
+		           int beta, 
+		           PV_Line* pv,
+		           History* hist) {
 	ASSERT(pv);
 	VALIDATE(pos);
 
@@ -62,13 +59,13 @@ static int ab_nega(
 
 	GLOBAL.STATS.nodes++;
 
-	int legal_move_found = 0;
+	int legal_move_found  = 0;
 	const Move* best_move = NULL;
 
 	// check for draw by repetition
 	int halfmoves = pos->halfmoves;
-	int hcount = hist->num_positions;
-	for (int i = hcount - 4; i >= 0 && hcount - i <= halfmoves; i-=2) {
+	int hcount    = hist->num_positions;
+	for (int i = hcount - 4; i >= 0 && hcount - i <= halfmoves; i -= 2) {
 		if (hist->positions[i] == pos->hash) return 0;
 	}
 
@@ -85,18 +82,18 @@ static int ab_nega(
 		// insert best move at front of list
 		// there will be a repeat move, but the cost should be low as the move could be
 		// in the tt table when it is encountered again
-		Move ttmove = tt->best_move;
+		Move ttmove           = tt->best_move;
 		move_list[move_count] = ttmove;
 		move_count += !!ttmove;
 
 		if (tt->depth >= depth) {
 			TTNode_Type nt = tt->node_type;
-			int score = tt->score;
+			int score      = tt->score;
 
 			// cut or improve alpha
 			switch (nt) {
 				case CUT_NODE: 
-					pv->moves[0] = ttmove;
+					pv->moves[0]  = ttmove;
 					pv->num_moves = 1;
 					if (score >= beta) return score; 
 					alpha = score;
@@ -105,7 +102,7 @@ static int ab_nega(
 					break;
 
 				case PV_NODE: 
-					pv->moves[0] = ttmove;
+					pv->moves[0]  = ttmove;
 					pv->num_moves = 1;
 					return score; 
 					break;
@@ -153,8 +150,8 @@ static int ab_nega(
 
 		// check bounds, update pvline
 		if (score > alpha) {
-			best_move = move_list + i;
-			alpha = score;
+			best_move    = move_list + i;
+			alpha        = score;
 			pv->moves[0] = move_list[i];
 			memcpy(pv->moves + 1, line.moves, line.num_moves * sizeof(Move));
 			pv->num_moves = line.num_moves + 1;
@@ -168,13 +165,12 @@ static int ab_nega(
 
 	// stalemate if king is not attacked, otherwise checkmate
 	if (!legal_move_found) {
-		int side = pos->side_to_move;
-		Piece_Type kpt = WK + COLOR_OFFSET * side;
+		int side        = pos->side_to_move;
+		Piece_Type kpt  = WK + COLOR_OFFSET * side;
 		int king_square = get_ls1b(pos->piece_boards[kpt]);
 
-		if (!is_square_attacked(pos, king_square, side ^ 1u)) {
+		if (!is_square_attacked(pos, king_square, side ^ 1u))
 			return 0;
-		}
 		return -INF;
 	}
 
@@ -186,7 +182,7 @@ static int ab_nega(
 	}
 
 	if (best_move)  tt_add(pos->hash, PV_NODE, depth, alpha, *best_move);
-	else		tt_add(pos->hash, ALL_NODE, depth, alpha, (Move)0);
+	else		    tt_add(pos->hash, ALL_NODE, depth, alpha, (Move)0);
 
 	return alpha;
 }
@@ -194,14 +190,14 @@ static int ab_nega(
 // launch an iteratively deepening alpha beta search of position to depth
 void iterative_ab_search(void) {
 	Position pos;
-	if (lock_position()) return;
+	if (lock_position())   return;
 	pos = GLOBAL.pos;
 	if (unlock_position()) return;
 
-	const int ASP_WIN = 30;
-	int alpha = -INF;
-	int beta = INF;
-	int d = 1;
+	const int ASP_WIN  = 30;
+	int d              = 1;
+	int alpha          = -INF;
+	int beta           = INF;
 
 	GLOBAL.STATS.score = 0;
 	GLOBAL.STATS.nodes = 0;
@@ -209,7 +205,7 @@ void iterative_ab_search(void) {
 
 	while (!GLOBAL.HALT) {
 		PV_Line pvline = {0};
-		History hist = {0};
+		History hist   = {0};
 
 		int score = ab_nega(&GLOBAL.pos, d, alpha, beta, &pvline, &hist);
 
@@ -230,7 +226,7 @@ void iterative_ab_search(void) {
 		} else {
 			// go to next depth
 			alpha = score - ASP_WIN;
-			beta = score + ASP_WIN;
+			beta  = score + ASP_WIN;
 
 			GLOBAL.STATS.depth = ++d;
 			GLOBAL.STATS.score = score;

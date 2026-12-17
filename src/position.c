@@ -9,7 +9,7 @@ static const unsigned char POS_WQ_CASTLE = 0x2u;
 static const unsigned char POS_BK_CASTLE = 0x4u;
 static const unsigned char POS_BQ_CASTLE = 0x8u;
 static const int EMPTY_SQUARE = -1;
-static const U64 RANK_MASK = 0xff;
+static const U64 RANK_MASK    = 0xff;
 static const int SQUARE_TO_RANK[NUM_SQUARES] = {
 	0, 0, 0, 0, 0, 0, 0, 0,
 	1, 1, 1, 1, 1, 1, 1, 1,
@@ -34,6 +34,7 @@ static int is_valid_square(int square) { return square >= 0 && square <= 63; }
 static int is_valid_pt(Piece_Type pt) { return pt >= WP && pt <= BK; }
 
 #ifndef NDEBUG
+// general validation for non-release modes
 #define VALIDATE(x) validate_position((x));
 static int validate_position(const Position* p) {
 	ASSERT(p);
@@ -62,12 +63,10 @@ static int rf_to_sq(int rank, int file) {
 static Piece_Type get_piece_at_square(const Position* p, int square) {
 	ASSERT(p);
 	ASSERT(is_valid_square(square));
-
 	for (Piece_Type pt = WP; pt <= BK; pt++) {
 		if (get_bit(p->piece_boards[pt], square))
 			return pt;
 	}
-
 	return EMPTY_SQUARE;
 }
 
@@ -77,14 +76,6 @@ static Bitboard get_rank(Bitboard b, int rank) {
 	Bitboard mask = RANK_MASK << (rank * NUM_FILES);
 	return b & mask;
 }
-
-/*
-static void set_piece(Position* p, Piece_Type pt, int square) {
-	ASSERT(square >= 0 && square <= 63);
-	ASSERT(pt >= WP && pt <= BK);
-	set_bit(p->piece_boards + pt, square);
-}
-*/
 
 static void set_wk_castle(Position* p) {
 	ASSERT(p);
@@ -134,9 +125,9 @@ static void hash_state(Position* pos) {
 	ASSERT(is_valid_square(pos->ep_sqr));
 	ASSERT(pos->castle_rights >= 0 && pos->castle_rights <= 0xfu);
 
+	unsigned char ep_status = pos->ep_act | pos->ep_sqr << 1;
 	pos->hash ^= ZOBRIST_SIDE * pos->side_to_move;
 	pos->hash ^= ZOBRIST_CASTLE[pos->castle_rights];
-	unsigned char ep_status = pos->ep_act | pos->ep_sqr << 1;
 	pos->hash ^= ZOBRIST_EP[ep_status];
 }
 
@@ -155,11 +146,11 @@ static int load_position_from_fen(Position* pos, const char* fen) {
 	ASSERT(fen);
 	ASSERT(pos);
 
-	*pos = (Position){0};
-
+	*pos           = (Position){0};
 	int string_pos = -1;
-	int rank = 7;
-	int file = 0;
+	int rank       = 7;
+	int file       = 0;
+
 	// loop through fen
 	while (1) {
 		char c = fen[++string_pos];
@@ -167,7 +158,7 @@ static int load_position_from_fen(Position* pos, const char* fen) {
 		// rank complete
 		if (file >= 8) {
 			if (rank > 0 && c != '/') return 1;
-			if (rank == 0) break;
+			if (rank == 0)            break;
 
 			file = 0;
 			rank--;
@@ -209,14 +200,9 @@ static int load_position_from_fen(Position* pos, const char* fen) {
 	// set side to move
 	char c = fen[++string_pos];
 	switch (c) {
-		case 'w': 
-			pos->side_to_move = WHITE; 
-			break;
-		case 'b': 
-			pos->side_to_move = BLACK; 
-			break;
-		default:  
-			return 1;
+		case 'w': pos->side_to_move = WHITE; break;
+		case 'b': pos->side_to_move = BLACK; break;
+		default : return 1;
 	}
 
 	// set castle rights, expect to be zeroed initially
@@ -229,7 +215,7 @@ static int load_position_from_fen(Position* pos, const char* fen) {
 			case 'k': set_bk_castle(pos); break;
 			case 'q': set_bq_castle(pos); break;
 			case '-': break;
-			default: return 1;
+			default : return 1;
 		}
 		c = fen[++string_pos];
 	}
@@ -252,13 +238,13 @@ static int load_position_from_fen(Position* pos, const char* fen) {
 	}
 
 	// get halfmove clock
-	string_pos+=2;
+	string_pos += 2;
 	int num_len = 0;
 	c = fen[string_pos];
 	if (c < '0' || c > '9') return 1;
+
 	// find length of halfmove ascii number
 	while (c >= '0' && c <= '9') c = fen[string_pos + ++num_len];
-
 	int halfmove_sum = 0;
 	for (;num_len > 0; num_len--) {
 		int mult = 1;
@@ -274,9 +260,9 @@ static int load_position_from_fen(Position* pos, const char* fen) {
 	num_len = 0;
 	c = fen[string_pos];
 	if (c < '0' || c > '9') return 1;
+
 	// find length of halfmove ascii number
 	while (c >= '0' && c <= '9') c = fen[string_pos + ++num_len];
-
 	int fullmove_sum = 0;
 	for (;num_len > 0; num_len--) {
 		int mult = 1;
@@ -299,11 +285,9 @@ static int load_position_from_fen(Position* pos, const char* fen) {
 	// init extra bitboards
 	pos->color_boards[WHITE] = white_pieces;
 	pos->color_boards[BLACK] = black_pieces;
-	pos->occupied_board = white_pieces | black_pieces;
+	pos->occupied_board      = white_pieces | black_pieces;
 	hash_state(pos);
 
 	VALIDATE(pos);
 	return 0;
 }
-
-

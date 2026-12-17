@@ -1,22 +1,27 @@
 /*======================================================================
  * Targets
  *
- * provide precomputed bitboard targets of each piece at each square
+ * Provide precomputed bitboard targets of each piece at each square
  *======================================================================*/
 // use to compute sliding piece rays
-typedef enum { POS_RAY = 0, NEG_RAY } Ray_Dir;
+typedef enum { 
+    POS_RAY = 0, 
+    NEG_RAY 
+} Ray_Dir;
+
 typedef struct {
-	Bitboard ray_mask;			// all possible ray targets
+	Bitboard ray_mask;			            // all possible ray targets
 	Bitboard quiet_targets[NUM_SQUARES];	// quiet targetes indexed by first blocker
 	Bitboard capture_target[NUM_SQUARES];	// possible capture target indexed by first blocker
-	Ray_Dir dir;				// ray direction (+/-)
+	Ray_Dir dir;				            // ray direction (+/-)
 } Ray_Targets;
 
-// target arrays
+// disjoint target arrays
 static Bitboard KNIGHT_TARGETS[NUM_SQUARES];
 static Bitboard KING_TARGETS[NUM_SQUARES];
 static Bitboard PAWN_QUIET_TARGETS[NUM_COLORS][NUM_SQUARES];
 static Bitboard PAWN_CAPTURE_TARGETS[NUM_COLORS][NUM_SQUARES];
+// sliding (ray) target arrays
 static Ray_Targets RAY_UP[NUM_SQUARES];
 static Ray_Targets RAY_DOWN[NUM_SQUARES];
 static Ray_Targets RAY_LEFT[NUM_SQUARES];
@@ -91,13 +96,13 @@ static const Ray_Targets* get_ray_down_right(int src) {
 static void init_king_targets(void) {
 	// left shifts
 	const int ur = 9;
-	const int u = 8;
+	const int u  = 8;
 	const int ul = 7;
-	const int r = 1;
+	const int r  = 1;
 	// right shifts
-	const int l = 1;
+	const int l  = 1;
 	const int dr = 7;
-	const int d = 8;
+	const int d  = 8;
 	const int dl = 9;
 
 	for (int s = 0; s < NUM_SQUARES; s++) {
@@ -107,15 +112,15 @@ static void init_king_targets(void) {
 		Bitboard t = 0u;
 		const Bitboard b = (Bitboard)1u << s;
 
-		if (rank <= 6 && file <= 6) 	t |= b << ur;
-		if (rank <= 6) 			t |= b << u;
-		if (rank <= 6 && file >= 1) 	t |= b << ul;
-		if (file <= 6) 			t |= b << r;
+		if (rank <= 6 && file <= 6) t |= b << ur;
+		if (rank <= 6) 			    t |= b << u;
+		if (rank <= 6 && file >= 1) t |= b << ul;
+		if (file <= 6) 			    t |= b << r;
 
-		if (file >= 1) 			t |= b >> l;
-		if (rank >= 1 && file <= 6) 	t |= b >> dr;
-		if (rank >= 1) 			t |= b >> d;
-		if (rank >= 1 && file >= 1) 	t |= b >> dl;
+		if (file >= 1) 			    t |= b >> l;
+		if (rank >= 1 && file <= 6) t |= b >> dr;
+		if (rank >= 1) 			    t |= b >> d;
+		if (rank >= 1 && file >= 1) t |= b >> dl;
 
 		KING_TARGETS[s] = t;
 	}
@@ -158,57 +163,57 @@ static void init_pawn_targets(void) {
 	// left shifts
 	const int u2 = 16;
 	const int ur = 9;
-	const int u = 8;
+	const int u  = 8;
 	const int ul = 7;
 	// right shifts
 	const int d2 = 16;
 	const int dl = 9;
-	const int d = 8;
+	const int d  = 8;
 	const int dr = 7;
 
 	for (int s = 0; s < NUM_SQUARES; s++) {
 		int file = sq_to_file(s);
 		int rank = sq_to_rank(s);
 
-		Bitboard w_cap_t = 0u;
+		Bitboard w_cap_t   = 0u;
 		Bitboard w_quiet_t = 0u;
-		Bitboard b_cap_t = 0u;
+		Bitboard b_cap_t   = 0u;
 		Bitboard b_quiet_t = 0u;
-		const Bitboard b = (Bitboard)1u << s;
+		const Bitboard b   = (Bitboard)1u << s;
 
 		// captures are populated for 1st and 8th ranks because
 		// they are used for checking king safety, otherwise
 		// there should never be a pawn on the 1st or 8th rank
 
 		// white pawns
-		if (rank == 1) 				 w_quiet_t |= b << u2;
-		if (rank >= 1 && rank <= 6) 		 w_quiet_t |= b << u;
-		if (rank >= 0 && rank <= 6 && file <= 6) w_cap_t |= b << ur;
-		if (rank >= 0 && rank <= 6 && file >= 1) w_cap_t |= b << ul;
+		if (rank == 1) 				             w_quiet_t |= b << u2;
+		if (rank >= 1 && rank <= 6) 		     w_quiet_t |= b << u;
+		if (rank >= 0 && rank <= 6 && file <= 6) w_cap_t   |= b << ur;
+		if (rank >= 0 && rank <= 6 && file >= 1) w_cap_t   |= b << ul;
 
 		PAWN_CAPTURE_TARGETS[WHITE][s] = w_cap_t;
-		PAWN_QUIET_TARGETS[WHITE][s] = w_quiet_t;
+		PAWN_QUIET_TARGETS[WHITE][s]   = w_quiet_t;
 
 		// black pawns
-		if (rank == 6)				 b_quiet_t |= b >> d2;
-		if (rank <= 6 && rank >= 1)		 b_quiet_t |= b >> d;
-		if (rank <= 7 && rank >= 1 && file <= 6) b_cap_t |= b >> dr;
-		if (rank <= 7 && rank >= 1 && file >= 1) b_cap_t |= b >> dl;
+		if (rank == 6)				             b_quiet_t |= b >> d2;
+		if (rank <= 6 && rank >= 1)		         b_quiet_t |= b >> d;
+		if (rank <= 7 && rank >= 1 && file <= 6) b_cap_t   |= b >> dr;
+		if (rank <= 7 && rank >= 1 && file >= 1) b_cap_t   |= b >> dl;
 
 		PAWN_CAPTURE_TARGETS[BLACK][s] = b_cap_t;
-		PAWN_QUIET_TARGETS[BLACK][s] = b_quiet_t;
+		PAWN_QUIET_TARGETS[BLACK][s]   = b_quiet_t;
 	}
 }
 
 static void init_sliding_targets(void) {
 	// left shifts
-	const int u = 8;
-	const int r = 1;
+	const int u  = 8;
+	const int r  = 1;
 	const int ul = 7;
 	const int ur = 9;
 	// right shifts
-	const int d = 8;
-	const int l = 1;
+	const int d  = 8;
+	const int l  = 1;
 	const int dr = 7;
 	const int dl = 9;
 
@@ -217,12 +222,12 @@ static void init_sliding_targets(void) {
 		const Bitboard b = (Bitboard)1u << s;
 		const Bitboard one_bit = (Bitboard)1u;
 
-		int rank = sq_to_rank(s);
-		int file = sq_to_file(s);
-		int max_up = NUM_RANKS - rank;
-		int max_down = rank - 0;
+		int rank      = sq_to_rank(s);
+		int file      = sq_to_file(s);
+		int max_up    = NUM_RANKS - rank;
+		int max_down  = rank - 0;
 		int max_right = NUM_FILES - file;
-		int max_left = file - 0;
+		int max_left  = file - 0;
 
 		// UP
 		// create ray_mask
@@ -239,7 +244,7 @@ static void init_sliding_targets(void) {
 			if (!i) targets = 0u;
 			else set_field(&targets, 0, NUM_SQUARES - i, i);
 
-			RAY_UP[s].quiet_targets[i] = targets;
+			RAY_UP[s].quiet_targets[i]  = targets;
 			RAY_UP[s].capture_target[i] = ray & (one_bit << i);
 		}
 
@@ -254,9 +259,9 @@ static void init_sliding_targets(void) {
 		for (int i = 0; i < NUM_SQUARES; i++) {
 			Bitboard targets = ray;
 			if (!i) targets = 0u;
-			else set_field(&targets, 0, NUM_SQUARES - i, i);
+			else    set_field(&targets, 0, NUM_SQUARES - i, i);
 
-			RAY_RIGHT[s].quiet_targets[i] = targets;
+			RAY_RIGHT[s].quiet_targets[i]  = targets;
 			RAY_RIGHT[s].capture_target[i] = ray & (one_bit << i);
 		}
 
@@ -271,9 +276,9 @@ static void init_sliding_targets(void) {
 		for (int i = 0; i < NUM_SQUARES; i++) {
 			Bitboard targets = ray;
 			if (i == NUM_SQUARES - 1) targets = 0u;
-			else set_field(&targets, 0, i + 1, 0);
+			else                      set_field(&targets, 0, i + 1, 0);
 
-			RAY_DOWN[s].quiet_targets[i] = targets;
+			RAY_DOWN[s].quiet_targets[i]  = targets;
 			RAY_DOWN[s].capture_target[i] = ray & (one_bit << i);
 		}
 
@@ -288,9 +293,9 @@ static void init_sliding_targets(void) {
 		for (int i = 0; i < NUM_SQUARES; i++) {
 			Bitboard targets = ray;
 			if (i == NUM_SQUARES - 1) targets = 0u;
-			else set_field(&targets, 0, i + 1, 0);
+			else                      set_field(&targets, 0, i + 1, 0);
 
-			RAY_LEFT[s].quiet_targets[i] = targets;
+			RAY_LEFT[s].quiet_targets[i]  = targets;
 			RAY_LEFT[s].capture_target[i] = ray & (one_bit << i);
 		}
 
@@ -305,9 +310,9 @@ static void init_sliding_targets(void) {
 		for (int i = 0; i < NUM_SQUARES; i++) {
 			Bitboard targets = ray;
 			if (!i) targets = 0u;
-			else set_field(&targets, 0, NUM_SQUARES - i, i);
+			else    set_field(&targets, 0, NUM_SQUARES - i, i);
 
-			RAY_UP_LEFT[s].quiet_targets[i] = targets;
+			RAY_UP_LEFT[s].quiet_targets[i]  = targets;
 			RAY_UP_LEFT[s].capture_target[i] = ray & (one_bit << i);
 		}
 
@@ -323,7 +328,7 @@ static void init_sliding_targets(void) {
 		for (int i = 0; i < NUM_SQUARES; i++) {
 			Bitboard targets = ray;
 			if (!i) targets = 0u;
-			else set_field(&targets, 0, NUM_SQUARES - i, i);
+			else    set_field(&targets, 0, NUM_SQUARES - i, i);
 
 			RAY_UP_RIGHT[s].quiet_targets[i] = targets;
 			RAY_UP_RIGHT[s].capture_target[i] = ray & (one_bit << i);
@@ -340,9 +345,9 @@ static void init_sliding_targets(void) {
 		for (int i = 0; i < NUM_SQUARES; i++) {
 			Bitboard targets = ray;
 			if (i == NUM_SQUARES - 1) targets = 0u;
-			else set_field(&targets, 0, i + 1, 0);
+			else                      set_field(&targets, 0, i + 1, 0);
 
-			RAY_DOWN_RIGHT[s].quiet_targets[i] = targets;
+			RAY_DOWN_RIGHT[s].quiet_targets[i]  = targets;
 			RAY_DOWN_RIGHT[s].capture_target[i] = ray & (one_bit << i);
 		}
 
@@ -357,9 +362,9 @@ static void init_sliding_targets(void) {
 		for (int i = 0; i < NUM_SQUARES; i++) {
 			Bitboard targets = ray;
 			if (i == NUM_SQUARES - 1) targets = 0u;
-			else set_field(&targets, 0, i + 1, 0);
+			else                      set_field(&targets, 0, i + 1, 0);
 
-			RAY_DOWN_LEFT[s].quiet_targets[i] = targets;
+			RAY_DOWN_LEFT[s].quiet_targets[i]  = targets;
 			RAY_DOWN_LEFT[s].capture_target[i] = ray & (one_bit << i);
 		}
 	}

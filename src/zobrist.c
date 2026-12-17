@@ -1,11 +1,11 @@
 /*======================================================================
  * Zobrist Keys
  *
- * setup zobrist keys for position hashing
+ * zobrist keys for position hashing
  *======================================================================*/
 // zobrist keys
 #define NUM_CASTLE_PERMS 16
-#define NUM_EP_PERMS 128	//6bits for square, 1 bit for active
+#define NUM_EP_PERMS 128	// 6bits for square, 1 bit for active
 static U64 ZOBRIST_PIECE_SQUARE[NUM_PIECE_TYPES][NUM_SQUARES];
 static U64 ZOBRIST_SIDE;
 static U64 ZOBRIST_CASTLE[NUM_CASTLE_PERMS];
@@ -18,10 +18,10 @@ typedef struct Ranctx { U64 a; U64 b; U64 c; U64 d; } Ranctx;
 #define rot(x,k) (((x)<<(k))|((x)>>(64-(k))))
 static U64 get_rand(Ranctx* x) {
     U64 e = x->a - rot(x->b, 7);
-    x->a = x->b ^ rot(x->c, 13);
-    x->b = x->c + rot(x->d, 37);
-    x->c = x->d + e;
-    x->d = e + x->a;
+    x->a  = x->b ^ rot(x->c, 13);
+    x->b  = x->c + rot(x->d, 37);
+    x->c  = x->d + e;
+    x->d  = e + x->a;
     return x->d;
 }
 
@@ -51,18 +51,15 @@ static void init_zobrist_keys(void) {
 	ZOBRIST_SIDE = get_rand(&ranctx);
 
 	// castling
-	for (int i = 0; i < NUM_CASTLE_PERMS; i++) {
+	for (int i = 0; i < NUM_CASTLE_PERMS; i++)
 		ZOBRIST_CASTLE[i] = get_rand(&ranctx);
-	}
 
 	// ep square
 	U64 no_ep = get_rand(&ranctx);
 	for (int i = 0x0; i < NUM_EP_PERMS; i++) {
 		// active squares get their own key
-		if (i & 1u)
-			ZOBRIST_EP[i] = get_rand(&ranctx);
-		// all inactive squares get same key
-		else
-			ZOBRIST_EP[i] = no_ep;
+		// inactive squares get same key
+		if (i & 1u) ZOBRIST_EP[i] = get_rand(&ranctx);
+		else        ZOBRIST_EP[i] = no_ep;
 	}
 }
