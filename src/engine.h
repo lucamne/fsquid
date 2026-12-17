@@ -10,7 +10,7 @@
  * to search and when to output information.
  *
  * Author: Luca
- * Modified: 2026/12/10
+ * Modified: 2026/12/17
  */
 
 /*======================================================================
@@ -36,6 +36,12 @@ int init_engine(void);
 int load_position(const char* fen);
 // load a position from a null terminated fenstring
 // out: 0=success, 1=error
+
+int draw_position(char* buffer, int size);
+// populate a buffer with an ascii drawing of the loaded position
+// the resulting string will be null terminated
+// return number of characters written not including the null terminating byte
+// if the buffer is too small, the position drawing will be incomplete
 
 long long perft(int depth);
 // walk all legal nodes starting from loaded position

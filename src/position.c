@@ -97,6 +97,27 @@ static void set_bq_castle(Position* p) {
 	p->castle_rights |= POS_BQ_CASTLE;
 }
 
+static int get_wk_castle(Position* p) {
+	ASSERT(p);
+	return !!(p->castle_rights & POS_WK_CASTLE);
+}
+
+static int get_wq_castle(Position* p) {
+	ASSERT(p);
+	return !!(p->castle_rights & POS_WQ_CASTLE);
+}
+
+static int get_bk_castle(Position* p) {
+	ASSERT(p);
+	return !!(p->castle_rights & POS_BK_CASTLE);
+}
+
+static int get_bq_castle(Position* p) {
+	ASSERT(p);
+	return !!(p->castle_rights & POS_BQ_CASTLE);
+}
+
+
 // get kingside castle bit of current side to move
 static U64 get_kingside_castle(const Position* p) {
 	ASSERT(p);
@@ -290,4 +311,156 @@ static int load_position_from_fen(Position* pos, const char* fen) {
 
 	VALIDATE(pos);
 	return 0;
+}
+
+// populate a buffer with an ascii drawing of the loaded position
+// the resulting string will be null terminated
+// return number of characters written not including the null terminating byte
+// if the buffer is too small, the position drawing will be incomplete
+static int draw_position_in_buffer(Position* p, char* buffer, int size) {
+    if (!buffer || size <= 0) return 0;
+    int total = 0;
+    int cout;
+
+	cout = snprintf(buffer, size, "\n    =================================\n");
+    if (!cout) return total;
+    size   -= cout;
+    total  += cout;
+    buffer += cout;
+
+	for (int rank = 7; rank >= 0; rank--) {
+	    cout = snprintf(buffer, size, "  %i |", rank + 1);
+        if (!cout) return total;
+        size   -= cout;
+        total  += cout;
+        buffer += cout;
+
+		for (int file = 0; file < 8; file++) {
+			int square = rf_to_sq(rank, file);	
+			Piece_Type pt = get_piece_at_square(p, square);
+
+			char c;
+			switch (pt) {
+				case WP: c = 'P'; break;
+				case WN: c = 'N'; break;
+				case WB: c = 'B'; break;
+				case WR: c = 'R'; break;
+				case WQ: c = 'Q'; break;
+				case WK: c = 'K'; break;
+				case BP: c = 'p'; break;
+				case BN: c = 'n'; break;
+				case BB: c = 'b'; break;
+				case BR: c = 'r'; break;
+				case BQ: c = 'q'; break;
+				case BK: c = 'k'; break;
+				default: c = ' '; break;
+			}
+
+            cout = snprintf(buffer, size, " %c |", c);
+            if (!cout) return total;
+            size   -= cout;
+            total  += cout;
+            buffer += cout;
+		}
+
+        cout = snprintf(buffer, size, "\n    =================================\n");
+        if (!cout) return total;
+        size   -= cout;
+        total  += cout;
+        buffer += cout;
+	}
+
+    cout = snprintf(buffer, size, "      a   b   c   d   e   f   g   h\n");
+    if (!cout) return total;
+    size   -= cout;
+    total  += cout;
+    buffer += cout;
+
+	/* print aux information */
+	// side to move
+	if (p->side_to_move) 
+        cout = snprintf(buffer, size, "\n    side to move: black");
+	else
+        cout = snprintf(buffer, size, "\n    side to move: white");
+    if (!cout) return total;
+    size   -= cout;
+    total  += cout;
+    buffer += cout;
+
+	// castle rights
+    cout = snprintf(buffer, size, "\n    castle rights: ");
+    if (!cout) return total;
+    size   -= cout;
+    total  += cout;
+    buffer += cout;
+
+	if (get_wk_castle(p)) {
+        cout = snprintf(buffer, size, "K");
+        if (!cout) return total;
+        size   -= cout;
+        total  += cout;
+        buffer += cout;
+    }
+	if (get_wq_castle(p)) {
+        cout = snprintf(buffer, size, "Q");
+        if (!cout) return total;
+        size   -= cout;
+        total  += cout;
+        buffer += cout;
+    }
+	if (get_bk_castle(p)) {
+        cout = snprintf(buffer, size, "k");
+        if (!cout) return total;
+        size   -= cout;
+        total  += cout;
+        buffer += cout;
+    }
+	if (get_bq_castle(p)) {
+        cout = snprintf(buffer, size, "q");
+        if (!cout) return total;
+        size   -= cout;
+        total  += cout;
+        buffer += cout;
+    }
+
+    // en passant
+    cout = snprintf(buffer, size, "\n    en passant: ");
+    if (!cout) return total;
+    size   -= cout;
+    total  += cout;
+    buffer += cout;
+
+	if (!p->ep_act) {
+        cout = snprintf(buffer, size, "-");
+        if (!cout) return total;
+        size   -= cout;
+        total  += cout;
+        buffer += cout;
+	} else {
+		int square = p->ep_sqr;
+		int file = sq_to_file(square);
+		int rank = sq_to_rank(square);
+		char f = 'a' + (char)file;
+		char r = '1' + (char)rank;
+
+        cout = snprintf(buffer, size, "%c%c", f, r);
+        if (!cout) return total;
+        size   -= cout;
+        total  += cout;
+        buffer += cout;
+	}
+
+	// halfmoves
+	int halfmoves = p->halfmoves;
+    cout = snprintf(buffer, size, "\n    halfmoves: %i", halfmoves);
+    if (!cout) return total;
+    size   -= cout;
+    total  += cout;
+    buffer += cout;
+
+	// fullmoves
+    cout = snprintf(buffer, size, "\n    fullmoves: %i\n\n", p->fullmoves);
+    total  += cout;
+
+    return total;
 }

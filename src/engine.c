@@ -208,6 +208,13 @@ int load_position(const char* fen) {
 	return 0;
 }
 
+int draw_position(char* buffer, int size) {
+	if (lock_position()) return 0;
+	Position p = GLOBAL.pos;
+	if (unlock_position()) return 0;
+    return draw_position_in_buffer(&p, buffer, size);
+}
+
 long long perft(int depth) {
 	if (lock_position()) return -1;
 	Position pos = GLOBAL.pos;
