@@ -206,7 +206,7 @@ int main(int argc, char **argv)
 	// hash_test();
 	perft_test(0);
 	// search_to_depth_test(1);
-	// search_nps_test(1);
+	search_nps_test(1);
 
 
 	/*

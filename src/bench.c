@@ -16,6 +16,7 @@ static long long rcrsv_perft(Position* pos, int depth) {
 		Position temp_pos = *pos;
 		if (make_move(&temp_pos, move_list[i]))
 			continue;
+
 		if (depth == 1)
 			node_count++;
 		else
