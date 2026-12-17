@@ -2059,6 +2059,7 @@ static int is_square_attacked(const Position* position, int square, int side) {
 }
 
 // Apply move to position
+// Assume move is null-terminated
 // Return 0 on move applied, 1 on move is not legal (king in check)
 NOINLINE static int make_move(Position* position, Move move) {
 	ASSERT(position);
@@ -2194,4 +2195,28 @@ static void move_to_amove(AMove am, Move m) {
 	} else {
 		am[4] = '\0';
 	}
+}
+
+// make a move on demand and update Position p
+// input an AMove
+// 
+// return 0 if the move is succesfully applied
+// return 1 if the move failed for any reason
+static int manual_make_move(Position* p, AMove move) {
+    ASSERT(p);
+    ASSERT(move);
+
+    // find possible moves
+    Move ml[MOVE_LIST_SIZE];
+    int mc = gen_pseudo_moves(ml, p);
+
+    for (int i = 0; i < mc; i++) {
+        // convert move list move to an AMove
+        AMove curr_mv;
+        move_to_amove(curr_mv, ml[i]);
+        // if moves are the same, try to make move
+        if (!strcmp(curr_mv, move)) 
+            return make_move(p, ml[i]);
+    }
+    return 1;
 }

@@ -7,23 +7,19 @@ Design
 - lazy SMP on basic ab pruning (asp windows, iterative deepening, shared tt table)
 
 TODO
-1. add make move to api
-2. add display position to api
+1. handle history when making moves
+2. handle new game stuff
 3. add draws by insufficient material
 4. negascout?
 5. add engine handler (uci)
 6. testing and eval tuning
 
 - testing
-	- test bitfield vs struct for non bitboards
+	- test bitfield vs struct for moves
 	- test copy-make vs make-unmake
 	- formal elo testing 
 	- write uci shell
-- position
-	- add side to move and fullmoves to bitfield encoding
 - search
-	- transposition table
-		- move ordering
 	- clean up asp windows
 	- it seems like the engine will head straight for mate
 		if it does not, will have to fix

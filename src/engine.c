@@ -215,6 +215,25 @@ int draw_position(char* buffer, int size) {
     return draw_position_in_buffer(&p, buffer, size);
 }
 
+int man_make_move(AMove move) {
+    ASSERT(move);
+
+    // copy position
+	if (lock_position())   return 1;
+	Position p = GLOBAL.pos;
+	if (unlock_position()) return 1;
+
+    // make move on copied position
+    if (manual_make_move(&p, move)) 
+        return 1;
+
+    // copy updated position to global state
+	if (lock_position())   return 1;
+	GLOBAL.pos = p;
+	if (unlock_position()) return 1;
+    return 0;
+}
+
 long long perft(int depth) {
 	if (lock_position()) return -1;
 	Position pos = GLOBAL.pos;
