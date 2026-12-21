@@ -17,23 +17,23 @@
 #define BQ_CASTLE_TYPE 0b1000u
 
 // Move bitfield constants
-#define MOVE_SRC_SHIFT 0
-#define MOVE_DEST_SHIFT 6
-#define MOVE_SRC_PT_SHIFT 12
-#define MOVE_IS_CAP_SHIFT 16
-#define MOVE_CAP_PT_SHIFT 17
-#define MOVE_IS_PROMO_SHIFT 21
-#define MOVE_PROMO_PT_SHIFT 22
-#define MOVE_CASTLE_TYPE_SHIFT 26
+#define MOVE_SRC_SHIFT               0
+#define MOVE_DEST_SHIFT              6
+#define MOVE_SRC_PT_SHIFT            12
+#define MOVE_IS_CAP_SHIFT            16
+#define MOVE_CAP_PT_SHIFT            17
+#define MOVE_IS_PROMO_SHIFT          21
+#define MOVE_PROMO_PT_SHIFT          22
+#define MOVE_CASTLE_TYPE_SHIFT       26
 #define MOVE_NEED_SAFETY_CHECK_SHIFT 30
-static const U32 MOVE_SRC = 0x3fu << MOVE_SRC_SHIFT;
-static const U32 MOVE_DEST = 0x3fu << MOVE_DEST_SHIFT;
-static const U32 MOVE_SRC_PT = 0xfu << MOVE_SRC_PT_SHIFT;
-static const U32 MOVE_IS_CAP = 0x1u << MOVE_IS_CAP_SHIFT;
-static const U32 MOVE_CAP_PT = 0xfu << MOVE_CAP_PT_SHIFT;
-static const U32 MOVE_IS_PROMO = 0x1u << MOVE_IS_PROMO_SHIFT;
-static const U32 MOVE_PROMO_PT = 0xfu << MOVE_PROMO_PT_SHIFT;
-static const U32 MOVE_CASTLE_TYPE = 0xfu << MOVE_CASTLE_TYPE_SHIFT;
+static const U32 MOVE_SRC               = 0x3fu << MOVE_SRC_SHIFT;
+static const U32 MOVE_DEST              = 0x3fu << MOVE_DEST_SHIFT;
+static const U32 MOVE_SRC_PT            = 0xfu << MOVE_SRC_PT_SHIFT;
+static const U32 MOVE_IS_CAP            = 0x1u << MOVE_IS_CAP_SHIFT;
+static const U32 MOVE_CAP_PT            = 0xfu << MOVE_CAP_PT_SHIFT;
+static const U32 MOVE_IS_PROMO          = 0x1u << MOVE_IS_PROMO_SHIFT;
+static const U32 MOVE_PROMO_PT          = 0xfu << MOVE_PROMO_PT_SHIFT;
+static const U32 MOVE_CASTLE_TYPE       = 0xfu << MOVE_CASTLE_TYPE_SHIFT;
 static const U32 MOVE_NEED_SAFETY_CHECK = 0x1u << MOVE_NEED_SAFETY_CHECK_SHIFT;
 
 // indexed by square, & the output of updater[src] and updater[dest] to
@@ -64,10 +64,10 @@ typedef struct {
 // used in ASSERT calls
 static int is_valid_castle_type(unsigned int castle_type) {
 	return castle_type == NO_CASTLE_TYPE || 
-		castle_type == WK_CASTLE_TYPE || 
-		castle_type == WQ_CASTLE_TYPE || 
-		castle_type == BK_CASTLE_TYPE || 
-		castle_type == BQ_CASTLE_TYPE;
+		   castle_type == WK_CASTLE_TYPE || 
+		   castle_type == WQ_CASTLE_TYPE || 
+		   castle_type == BK_CASTLE_TYPE || 
+		   castle_type == BQ_CASTLE_TYPE;
 }
 
 
@@ -178,9 +178,9 @@ NOINLINE static Move pack_move(const Unpacked_Move* m) {
 	ASSERT(m->is_promo == 0 || m->is_promo == 1);
 	ASSERT(is_valid_pt(m->promo_pt));
 	ASSERT(!m->is_promo || (m->promo_pt != WP &&
-				m->promo_pt != BP &&
-				m->promo_pt != WK &&
-				m->promo_pt != BK));
+				            m->promo_pt != BP &&
+				            m->promo_pt != WK &&
+				            m->promo_pt != BK));
 	ASSERT(is_valid_castle_type(m->castle_type));
 	ASSERT(m->need_safety_check == 1 || m->need_safety_check == 0);
 
@@ -1008,7 +1008,7 @@ static void gen_pawn_moves(const Position* position,
             king_xrayed);
 }
 
-// generate TACTICAL pawn moves and add to either tact_moves
+// generate TACTICAL pawn moves and add to tact_moves
 // update num_ values
 static void gen_tactical_pawn_moves(const Position* position, 
 		                            Move* tact_moves, 
@@ -1791,7 +1791,7 @@ static int count_pseudo_moves(const Position* p, int side) {
 
 // swap source piece from src to dest, handle castling as well
 // could be used to make or unmake move
-// updates piece-square values as well
+// update piece-square eval values 
 NOINLINE static void make_move_update_bitboards(Position* position, Move move) {
 	const int side_to_move         = (int)position->side_to_move;
 	const int src                  = (int)get_move_src(move);
@@ -2059,7 +2059,6 @@ static int is_square_attacked(const Position* position, int square, int side) {
 }
 
 // Apply move to position
-// Assume move is null-terminated
 // Return 0 on move applied, 1 on move is not legal (king in check)
 NOINLINE static int make_move(Position* position, Move move) {
 	ASSERT(position);
@@ -2197,8 +2196,8 @@ static void move_to_amove(AMove am, Move m) {
 	}
 }
 
-// make a move on demand and update Position p
-// input an AMove
+// make a move on demand to Position p
+// input a null-terminated AMove
 // 
 // return 0 if the move is succesfully applied
 // return 1 if the move failed for any reason

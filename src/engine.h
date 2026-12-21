@@ -18,6 +18,7 @@
  *======================================================================*/
 typedef char AMove[6];             // move in long algebraic notation
 
+// info and statistics gathered during search
 typedef struct {
 	int depth;                     // search depth in plies
 	unsigned long long nodes;      // total nodes searched
@@ -59,7 +60,7 @@ long long perft(int depth);
 // out: nodes traversed, -1=error
 
 int search_async(void);
-// start searching loaded position
+// start asynchronously searching loaded position
 // out: 0=success, 1=error
 
 void stop_search(void);
