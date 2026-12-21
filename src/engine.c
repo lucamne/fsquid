@@ -26,13 +26,14 @@ typedef uint64_t U64, Bitboard, Hash;
 typedef uint32_t U32;
 
 #define NUM_SQUARES 64
-#define NUM_FILES 8
-#define NUM_RANKS 8
-#define NUM_COLORS 2
-#define WHITE 0u
-#define BLACK 1u
-#define COLOR_OFFSET 6                 // int difference between colors
-#define NUM_PIECE_TYPES 12
+#define NUM_FILES   8
+#define NUM_RANKS   8
+#define NUM_COLORS  2
+#define WHITE       0u
+#define BLACK       1u
+
+#define COLOR_OFFSET             6           // int difference between colors
+#define NUM_PIECE_TYPES          12
 #define NUM_PIECE_TYPES_PER_SIDE 6
 typedef enum {
 	WP = 0, WN, WB, WR, WQ, WK, 
@@ -60,7 +61,7 @@ typedef struct {
 	int gamephase;                           // current game phase
 } Position;
 
-typedef U32 Move;                      // internal move encoding
+typedef U32 Move;                  // internal move encoding
 // bits   | data
 // ------------------------------
 // 0-5    = source square
@@ -84,7 +85,7 @@ typedef enum {
 // transposition table entry
 typedef struct {
 	Hash hash;                     // position hash
-	unsigned char node_type;       // see defines
+	unsigned char node_type;       // see TTNode_Type defines
 	unsigned char depth;           // depth to search of position
 	int score;                     // position eval
 	Move best_move;                // best move in position, 0 if none
@@ -164,9 +165,9 @@ static int unlock_pv(void) {
  * their tight integration with other areas of the code. They are
  * seperated only for clarity.
  *======================================================================*/
-#include "bit.c"                       // bitwise operations on U64s
+#include "bit.c"                       // bitwise utilities
 #include "zobrist.c"                   // zobrist keys for hashing
-#include "eval.c"                      // piece square tables
+#include "eval.c"                      // evaluation tools
 #include "position.c"                  // position helpers
 #include "target.c"                    // precomputed target tables
 #include "move.c"                      // move generation and move making
@@ -206,6 +207,32 @@ int load_position(const char* fen) {
 	GLOBAL.pos = p;
 	if (unlock_position()) return 1;
 	return 0;
+}
+
+int draw_position(char* buffer, int size) {
+	if (lock_position()) return 0;
+	Position p = GLOBAL.pos;
+	if (unlock_position()) return 0;
+    return draw_position_in_buffer(&p, buffer, size);
+}
+
+int man_make_move(AMove move) {
+    ASSERT(move);
+
+    // copy position
+	if (lock_position())   return 1;
+	Position p = GLOBAL.pos;
+	if (unlock_position()) return 1;
+
+    // make move on copied position
+    if (manual_make_move(&p, move)) 
+        return 1;
+
+    // copy updated position to global state
+	if (lock_position())   return 1;
+	GLOBAL.pos = p;
+	if (unlock_position()) return 1;
+    return 0;
 }
 
 long long perft(int depth) {
