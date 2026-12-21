@@ -109,12 +109,23 @@ typedef struct {
 	mtx_t pv_mut;                  // pv mutex
 } Search_Stats;
 
+// records position history for draws by repetition checking
+#define MAX_HALFMOVES 100          // max halfmoves before positions is a draw
+typedef struct {
+	U64 positions[MAX_HALFMOVES];
+	int num_positions;
+} History;
+
 struct FSquid {
 	Position pos;                  // current position
+    History hist;                  // history of positions
 	mtx_t pos_mut;                 // position mutex
+	mtx_t hist_mut;                // history mutex
+
 	TT_Entry* tt;                  // transposition table
 	int tt_size;                   // transposition table size
 	Hash tt_key;                   // usage: hash & key = table index
+
 	atomic_char HALT;              // flag to halt search
 	atomic_char SEARCHING;         // flag indicating search is running
 	Search_Stats STATS;            // stats from current or last search
@@ -129,8 +140,10 @@ struct FSquid {
 // initialize global state mutexes
 // out: 0=success, 1=error
 static int init_mut(void) {
-	int o = mtx_init(&GLOBAL.STATS.pv_mut, mtx_plain) == thrd_error;
-	o |= mtx_init(&GLOBAL.pos_mut, mtx_plain) == thrd_error;
+    int o = 0;
+	o |= mtx_init(&GLOBAL.STATS.pv_mut, mtx_plain) == thrd_error;
+	o |= mtx_init(&GLOBAL.pos_mut, mtx_plain)      == thrd_error;
+	o |= mtx_init(&GLOBAL.hist_mut, mtx_plain)     == thrd_error;
 	return o;
 }
 
@@ -144,6 +157,18 @@ static int lock_position(void) {
 // out: 0=success, 1=error
 static int unlock_position(void) {
 	return mtx_unlock(&GLOBAL.pos_mut) == thrd_error;
+}
+
+// block thread while waiting to lock GLOBAL.hist
+// out: 0=success, 1=error
+static int lock_history(void) { 
+	return mtx_lock(&GLOBAL.hist_mut) == thrd_error;
+}
+
+// unlock GLOBAL.hist
+// out: 0=success, 1=error
+static int unlock_history(void) {
+	return mtx_unlock(&GLOBAL.hist_mut) == thrd_error;
 }
 
 // block thread while waiting to lock GLOBAL.STATS.pv
@@ -194,18 +219,24 @@ int init_engine(void) {
 	init_tt(75000000);
 
 	// load starting position
-	const char* start_fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+	const char* start_fen = 
+        "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 	if (load_position(start_fen)) return 1;
 	return 0;
 }
 
 int load_position(const char* fen) {
+    // update position
 	Position p = {0};
 	if (load_position_from_fen(&p, fen)) return 1;
-
-	if (lock_position()) return 1;
+	if (lock_position())                 return 1;
 	GLOBAL.pos = p;
-	if (unlock_position()) return 1;
+	if (unlock_position())               return 1;
+
+    // clear history
+	if (lock_history())                 return 1;
+    GLOBAL.hist.num_positions = 0;
+	if (unlock_history())               return 1;
 	return 0;
 }
 
@@ -219,9 +250,10 @@ int draw_position(char* buffer, int size) {
 int man_make_move(AMove move) {
     ASSERT(move);
 
-    // copy position
+    // copy position and current hash
 	if (lock_position())   return 1;
 	Position p = GLOBAL.pos;
+    Hash h = p.hash;
 	if (unlock_position()) return 1;
 
     // make move on copied position
@@ -232,6 +264,11 @@ int man_make_move(AMove move) {
 	if (lock_position())   return 1;
 	GLOBAL.pos = p;
 	if (unlock_position()) return 1;
+
+    // add previous position hash to history
+	if (lock_history())   return 1;
+    GLOBAL.hist.positions[GLOBAL.hist.num_positions++] = h;
+	if (unlock_history()) return 1;
     return 0;
 }
 

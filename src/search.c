@@ -5,15 +5,13 @@
  * Incorporates a transposition table, asp windows, iterative deepening,
  * and a quiet search.
  *======================================================================*/
-// max halfmoves before position is a draw
-#define MAX_HALFMOVES 100	           
-static const int INF = 999999;
-
-// records position history for draws by repetition checking
+// input parameters for iterative_ab_search()
 typedef struct {
-	U64 positions[MAX_HALFMOVES];
-	int num_positions;
-} History;
+    Position pos;
+    History hist;
+} Search_Args;
+
+static const int INF = 999999;
 
 // recursively look for a position with no captures or promotions
 // return evaluation of the quiet position in centipawns
@@ -189,25 +187,43 @@ static int ab_nega(const Position* pos,
 
 // launch an iteratively deepening alpha beta search of position to depth
 void iterative_ab_search(void) {
-	Position pos;
-	if (lock_position())   return;
-	pos = GLOBAL.pos;
-	if (unlock_position()) return;
-
 	const int ASP_WIN  = 30;
 	int d              = 1;
 	int alpha          = -INF;
 	int beta           = INF;
 
+    // get copy of current position
+    if (lock_position()) {
+        GLOBAL.SEARCHING = 0;
+        return;
+    }
+    Position pos = GLOBAL.pos;
+    if (unlock_position()) {
+        GLOBAL.SEARCHING = 0;
+        return;
+    }
+
+    // get copy of current history
+    if (lock_history()) {
+        GLOBAL.SEARCHING = 0;
+        return;
+    }
+    History hist = GLOBAL.hist;
+    if (unlock_history()) {
+        GLOBAL.SEARCHING = 0;
+        return;
+    }
+
+    // reset search stats (atomics)
 	GLOBAL.STATS.score = 0;
 	GLOBAL.STATS.nodes = 0;
 	GLOBAL.STATS.depth = d;
 
 	while (!GLOBAL.HALT) {
 		PV_Line pvline = {0};
-		History hist   = {0};
+		History h   = hist;
 
-		int score = ab_nega(&GLOBAL.pos, d, alpha, beta, &pvline, &hist);
+		int score = ab_nega(&pos, d, alpha, beta, &pvline, &h);
 
 		// checkmate!
 		if (score == INF || score == -INF) {

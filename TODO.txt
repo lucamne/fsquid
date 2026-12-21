@@ -7,13 +7,10 @@ Design
 - lazy SMP on basic ab pruning (asp windows, iterative deepening, shared tt table)
 
 TODO
-1. handle history when making moves
-2. handle new game stuff
-   - I can't remember what i would need to handle lol
-3. add draws by insufficient material
-4. negascout?
-5. add engine handler (uci)
-6. testing and eval tuning
+1. add engine handler (uci)
+2. add draws by insufficient material
+3. negascout?
+4. testing and eval tuning
 
 - testing
 	- test bitfield vs struct for moves
