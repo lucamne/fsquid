@@ -22,6 +22,7 @@ if "%~1"=="-p" (
 
 REM set flags
 set CFLAGS=/nologo /W4 /GL /DWINDOWS /std:c17 /experimental:c11atomics
+set CFLAGS=%CFLAGS% /DVERSION=\"FSquid-0.1\" /DAUTHOR=\"Luca\"
 
 if "%RELEASE%"=="1" (
     set CFLAGS=%CFLAGS% /O2 /DNDEBUG

@@ -11,6 +11,7 @@
 
 #include "engine.h"
 
+#define STARTFEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 #define BUFF_SIZE 1024
 #define TOK_SIZE  128
 
@@ -44,12 +45,16 @@ static Tok_Node* tokenize(char* cmdstr) {
     int in_br_tok = 0;       // in token deliminated by <>
     int start = 0;
     int i = 0;
+    int len = 0;
     while (1) {
         char c = cmdstr[i];
         // end of command string
-        if (c == '\0') {
+        if (c == '\0' || i >= BUFF_SIZE - 1) {
             if (in_ws_tok) {
-                memcpy((*next)->tok, cmdstr + start, i - start);
+                if (i - start < TOK_SIZE) len = i - start;
+                else                      len = TOK_SIZE - 1;
+
+                memcpy((*next)->tok, cmdstr + start, len);
                 (*next)->tok[i - start] = '\0';
             }
             break;
@@ -58,7 +63,10 @@ static Tok_Node* tokenize(char* cmdstr) {
         else if (in_ws_tok) {
             if (is_ws(c)) {
                 in_ws_tok = 0;
-                memcpy((*next)->tok, cmdstr + start, i - start);
+                if (i - start < TOK_SIZE) len = i - start;
+                else                      len = TOK_SIZE - 1;
+
+                memcpy((*next)->tok, cmdstr + start, len);
                 (*next)->tok[i - start] = '\0';
                 next = &(*next)->next;
             }
@@ -67,7 +75,10 @@ static Tok_Node* tokenize(char* cmdstr) {
         else if (in_br_tok) { 
             if (c == '>') {
                 in_br_tok = 0;
-                memcpy((*next)->tok, cmdstr + start, i - start);
+                if (i - start < TOK_SIZE) len = i - start;
+                else                      len = TOK_SIZE - 1;
+
+                memcpy((*next)->tok, cmdstr + start, len);
                 (*next)->tok[i - start] = '\0';
                 next = &(*next)->next;
             }
@@ -96,10 +107,38 @@ static void free_tokens(Tok_Node* t) {
     free(t); 
 }
 
+// handle uci "position command"
+static void uci_position(const Tok_Node* head) {
+    if (strcmp(head->tok, "position")) return;
+    if (!head->next)                   return;
+
+    // try loading starting position
+    if (!strcmp(head->next->tok, "startpos")) {
+        if (load_position(STARTFEN)) 
+            return;
+    // try loading custom fen
+    } else if (load_position(head->next->tok)) {
+        return;
+    }
+
+    // check for "moves" command
+    if (!head->next->next)                      return;
+    if (strcmp(head->next->next->tok, "moves")) return;
+
+    // try to apply moves to loaded position 
+    Tok_Node* curr = head->next->next->next;
+    while (curr) {
+        if (strlen(curr->tok) > 5)    return;
+        if (man_make_move(curr->tok)) return;
+        curr = curr->next;
+    }
+}
+
 // uci loop
 static void uci(void) {
     char buff[BUFF_SIZE];
-    while (1) {
+    int quit = 0;
+    while (!quit) {
         // get input from stdin, discard on overflow
         if (!gets_s(buff, BUFF_SIZE)) continue;
 
@@ -107,19 +146,24 @@ static void uci(void) {
         if (!head) continue;
 
         // run commands
-
         if (!strcmp(head->tok, "quit")) {
-            free_tokens(head);
-            return;
-        }
-
-        if (!strcmp(head->tok, "isready")) {
-            printf("readyok\n");
+            quit = 1;
         }
         else if (!strcmp(head->tok, "isready")) {
             printf("readyok\n");
         }
-
+        else if (!strcmp(head->tok, "uci")) {
+            printf("id name %s\n", VERSION);
+            printf("id author %s\n", AUTHOR);
+            printf("uciok\n");
+        }
+        else if (!strcmp(head->tok, "position")) {
+            uci_position(head);
+        }
+        else if (!strcmp(head->tok, "d")) {
+            draw_position(buff, BUFF_SIZE);
+            printf("%s\n", buff);
+        }
 
         free_tokens(head);
     }
