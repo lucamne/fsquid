@@ -107,8 +107,9 @@ static void free_tokens(Tok_Node* t) {
     free(t); 
 }
 
-// handle uci "position command"
+// handle uci "position" command
 static void uci_position(const Tok_Node* head) {
+    if (!head)                         return;
     if (strcmp(head->tok, "position")) return;
     if (!head->next)                   return;
 
@@ -132,6 +133,34 @@ static void uci_position(const Tok_Node* head) {
         if (man_make_move(curr->tok)) return;
         curr = curr->next;
     }
+}
+
+// handle uci "go" command
+static void uci_go(const Tok_Node* head) {
+    if(!head)                    return;
+    if (strcmp(head->tok, "go")) return;
+    search_async();
+}
+
+// handle uci "stop" command
+static void uci_stop(const Tok_Node* head) {
+    if(!head)                      return;
+    if (strcmp(head->tok, "stop")) return;
+    stop_search();
+
+	Search_Info si = query_info();
+	printf("info depth %i score cp %i nodes %llu ", 
+            si.depth, si.score, si.nodes);
+
+    printf("pv ");
+    for (int i = 0; i < si.pvc; i++)
+    {
+        printf("%s ", si.pv[i]);
+    }
+    printf("\n");
+    
+    if (si.pvc > 0) printf("bestmove %s\n", si.pv[0]);
+    else            printf("bestmove 0000\n");
 }
 
 // uci loop
@@ -163,6 +192,12 @@ static void uci(void) {
         else if (!strcmp(head->tok, "d")) {
             draw_position(buff, BUFF_SIZE);
             printf("%s\n", buff);
+        }
+        else if (!strcmp(head->tok, "go")) {
+            uci_go(head);
+        }
+        else if (!strcmp(head->tok, "stop")) {
+            uci_stop(head);
         }
 
         free_tokens(head);
