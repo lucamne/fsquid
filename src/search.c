@@ -5,12 +5,6 @@
  * Incorporates a transposition table, asp windows, iterative deepening,
  * and a quiet search.
  *======================================================================*/
-// input parameters for iterative_ab_search()
-typedef struct {
-    Position pos;
-    History hist;
-} Search_Args;
-
 static const int INF = 999999;
 
 // recursively look for a position with no captures or promotions

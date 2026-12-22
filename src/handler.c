@@ -18,7 +18,12 @@
 #define BUFF_SIZE 1024
 #define TOK_SIZE  128
 
-typedef thrd_t Search_Handle;
+// global atomics monitoring search and timings
+struct SEARCH_CONTROL {
+    atomic_char   KILL_MONITORING;     // signal to stop printing search info
+    atomic_char   IS_SEARCHING;        // is a search active
+    atomic_ullong START_TIME;          // nseconds since search started
+} SC;
 
 // token linked list node
 typedef struct Tok_Node {
@@ -140,13 +145,22 @@ static void uci_position(const Tok_Node* head) {
     }
 }
 
-static atomic_char KILL_MONITORING;
-
 // print all search information
 static void info_dump(void) {
 	Search_Info si = query_info();
-	printf("info depth %i score cp %i nodes %llu ", 
-            si.depth, si.score, si.nodes);
+
+    // find seconds since search start
+    struct timespec ts;
+    timespec_get(&ts, TIME_UTC);
+    double diff = (double)ts.tv_sec * 1000000000 + (double)ts.tv_nsec;
+    diff -= SC.START_TIME;
+    diff /= 1000000000;
+
+    printf("info ");
+    printf("depth %i ", si.depth);
+    printf("score cp %i ", si.score);
+    printf("nodes %llu ", si.nodes);
+    printf("nps %llu ", (unsigned long long)(si.nodes / diff));
 
     printf("pv ");
     for (int i = 0; i < si.pvc; i++) {
@@ -162,18 +176,24 @@ static void monitor_search(void) {
 
     while (1) {
         thrd_sleep(&ts, NULL);
-        if (KILL_MONITORING) return;
+        if (SC.KILL_MONITORING) return;
         info_dump();
     }
 }
 
 // handle uci "go" command
 static void uci_go(const Tok_Node* head) {
+    if (SC.IS_SEARCHING)         return;
     if (!head)                   return;
     if (strcmp(head->tok, "go")) return;
 
-    // start searching
-    KILL_MONITORING = 0;
+    // set search control info and start searching
+    struct timespec ts;
+    timespec_get(&ts, TIME_UTC);
+    SC.START_TIME      = ts.tv_sec * 1000000000 + ts.tv_nsec;
+    SC.KILL_MONITORING = 0;
+    SC.IS_SEARCHING    = 1;
+
     search_async();
 
     // start monitoring thread
@@ -185,11 +205,13 @@ static void uci_go(const Tok_Node* head) {
 
 // handle uci "stop" command
 static void uci_stop(const Tok_Node* head) {
+    if (!SC.IS_SEARCHING)          return;
     if (!head)                     return;
     if (strcmp(head->tok, "stop")) return;
 
     stop_search();
-    KILL_MONITORING = 1;
+    SC.KILL_MONITORING = 1;
+    SC.IS_SEARCHING    = 0;
     
     // final info dump
     info_dump();
@@ -202,6 +224,9 @@ static void uci_stop(const Tok_Node* head) {
 
 // uci loop
 static void uci(void) {
+    // reset SC
+    SC = (struct SEARCH_CONTROL) {0};
+
     char buff[BUFF_SIZE];
     int quit = 0;
     while (!quit) {
