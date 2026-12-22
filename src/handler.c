@@ -5,15 +5,20 @@
  * The handler makes decisions about search time and implements the uci
  * protocol for engine to ui communication.
  *======================================================================*/
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include <threads.h>
 
 #include "engine.h"
 
 #define STARTFEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 #define BUFF_SIZE 1024
 #define TOK_SIZE  128
+
+typedef thrd_t Search_Handle;
 
 // token linked list node
 typedef struct Tok_Node {
@@ -135,30 +140,62 @@ static void uci_position(const Tok_Node* head) {
     }
 }
 
-// handle uci "go" command
-static void uci_go(const Tok_Node* head) {
-    if(!head)                    return;
-    if (strcmp(head->tok, "go")) return;
-    search_async();
-}
+static atomic_char KILL_MONITORING;
 
-// handle uci "stop" command
-static void uci_stop(const Tok_Node* head) {
-    if(!head)                      return;
-    if (strcmp(head->tok, "stop")) return;
-    stop_search();
-
+// print all search information
+static void info_dump(void) {
 	Search_Info si = query_info();
 	printf("info depth %i score cp %i nodes %llu ", 
             si.depth, si.score, si.nodes);
 
     printf("pv ");
-    for (int i = 0; i < si.pvc; i++)
-    {
+    for (int i = 0; i < si.pvc; i++) {
         printf("%s ", si.pv[i]);
     }
     printf("\n");
+}
+
+// run and monitor an infinite search
+static void monitor_search(void) {
+    // interval at which to print search info
+    struct timespec ts = {0, 500000000};
+
+    while (1) {
+        thrd_sleep(&ts, NULL);
+        if (KILL_MONITORING) return;
+        info_dump();
+    }
+}
+
+// handle uci "go" command
+static void uci_go(const Tok_Node* head) {
+    if (!head)                   return;
+    if (strcmp(head->tok, "go")) return;
+
+    // start searching
+    KILL_MONITORING = 0;
+    search_async();
+
+    // start monitoring thread
+    thrd_t thr;
+    if (thrd_create(&thr, (thrd_start_t)monitor_search, NULL) != thrd_success)
+        return;
+    thrd_detach(thr);
+}
+
+// handle uci "stop" command
+static void uci_stop(const Tok_Node* head) {
+    if (!head)                     return;
+    if (strcmp(head->tok, "stop")) return;
+
+    stop_search();
+    KILL_MONITORING = 1;
     
+    // final info dump
+    info_dump();
+
+    // print best move
+	Search_Info si = query_info();
     if (si.pvc > 0) printf("bestmove %s\n", si.pv[0]);
     else            printf("bestmove 0000\n");
 }

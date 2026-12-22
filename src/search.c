@@ -52,9 +52,6 @@ static int ab_nega(const Position* pos,
 	ASSERT(pv);
 	VALIDATE(pos);
 
-	// check for halt command
-	if (GLOBAL.HALT) return alpha;
-
 	GLOBAL.STATS.nodes++;
 
 	int legal_move_found  = 0;
@@ -146,6 +143,9 @@ static int ab_nega(const Position* pos,
 		// reset history
 		hist->num_positions = hcount;
 
+        // check halt signal
+        if (GLOBAL.HALT) return alpha;
+
 		// check bounds, update pvline
 		if (score > alpha) {
 			best_move    = move_list + i;
@@ -221,7 +221,7 @@ void iterative_ab_search(void) {
 
 	while (!GLOBAL.HALT) {
 		PV_Line pvline = {0};
-		History h   = hist;
+		History h = hist;
 
 		int score = ab_nega(&pos, d, alpha, beta, &pvline, &h);
 
@@ -240,15 +240,18 @@ void iterative_ab_search(void) {
 		} else if (score >= beta) {
 			beta += ASP_WIN;
 		} else {
-			// go to next depth
-			alpha = score - ASP_WIN;
-			beta  = score + ASP_WIN;
-
-			GLOBAL.STATS.depth = ++d;
 			GLOBAL.STATS.score = score;
 			lock_pv();
 			GLOBAL.STATS.pv = pvline;
 			unlock_pv();
+
+            // go to next depth if search is not over
+            if (!GLOBAL.HALT) {
+                GLOBAL.STATS.depth = ++d;
+                alpha = score - ASP_WIN;
+                beta  = score + ASP_WIN;
+            }
+
 		}
 	}
 	GLOBAL.SEARCHING = 0;

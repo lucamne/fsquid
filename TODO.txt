@@ -11,6 +11,8 @@ TODO
 2. add draws by insufficient material
 3. negascout?
 4. testing and eval tuning
+5. use system signals for more precise timing?
+6. multithreading
 
 - testing
 	- test bitfield vs struct for moves
