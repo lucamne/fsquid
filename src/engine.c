@@ -317,3 +317,10 @@ Search_Info query_info() {
 
 	return si;
 }
+
+int query_side_to_move(void) {
+	if (lock_position())   return -1;
+	int side = GLOBAL.pos.side_to_move;
+	if (unlock_position()) return -1;
+    return side;
+}

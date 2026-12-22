@@ -71,4 +71,9 @@ Search_Info query_info(void);
 // get info about running search
 // stats are zeroed during initialization and when search starts
 
+int query_side_to_move(void);
+// return side to move of current position
+// 0=white, 1=black, -1=error
+// TODO I don't like this, need to consider new architecture
+
 #endif

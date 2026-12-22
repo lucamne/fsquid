@@ -20,7 +20,6 @@
 
 // global atomics monitoring search and timings
 struct SEARCH_CONTROL {
-    atomic_char   KILL_MONITORING;     // signal to stop printing search info
     atomic_char   IS_SEARCHING;        // is a search active
     atomic_ullong START_TIME;          // nseconds since search started
 } SC;
@@ -128,16 +127,19 @@ static void uci_position(const Tok_Node* head) {
         if (load_position(STARTFEN)) 
             return;
     // try loading custom fen
-    } else if (load_position(head->next->tok)) {
+    } else if (!strcmp(head->next->tok, "fen")) {
+        if (!head->next->next || load_position(head->next->next->tok))
+            return;
+    } else {
         return;
     }
 
     // check for "moves" command
-    if (!head->next->next)                      return;
-    if (strcmp(head->next->next->tok, "moves")) return;
+    if (!head->next->next->next)                      return;
+    if (strcmp(head->next->next->next->tok, "moves")) return;
 
     // try to apply moves to loaded position 
-    Tok_Node* curr = head->next->next->next;
+    Tok_Node* curr = head->next->next->next->next;
     while (curr) {
         if (strlen(curr->tok) > 5)    return;
         if (man_make_move(curr->tok)) return;
@@ -169,49 +171,38 @@ static void info_dump(void) {
     printf("\n");
 }
 
-// run and monitor an infinite search
-static void monitor_search(void) {
-    // interval at which to print search info
-    struct timespec ts = {0, 500000000};
-
-    while (1) {
-        thrd_sleep(&ts, NULL);
-        if (SC.KILL_MONITORING) return;
-        info_dump();
-    }
-}
-
-// handle uci "go" command
-static void uci_go(const Tok_Node* head) {
-    if (SC.IS_SEARCHING)         return;
-    if (!head)                   return;
-    if (strcmp(head->tok, "go")) return;
-
-    // set search control info and start searching
+// search for an amount of time in ms
+// set ms to -1 for infinite search
+// should be called in seperate thread
+static void search(int ms) {
+    // set IS_SEARCHING and return if already searching
+    if (atomic_fetch_or(&SC.IS_SEARCHING, (char)1u)) return;
     struct timespec ts;
     timespec_get(&ts, TIME_UTC);
-    SC.START_TIME      = ts.tv_sec * 1000000000 + ts.tv_nsec;
-    SC.KILL_MONITORING = 0;
-    SC.IS_SEARCHING    = 1;
+    SC.START_TIME = ts.tv_sec * 1000000000 + ts.tv_nsec;
 
     search_async();
 
-    // start monitoring thread
-    thrd_t thr;
-    if (thrd_create(&thr, (thrd_start_t)monitor_search, NULL) != thrd_success)
-        return;
-    thrd_detach(thr);
-}
+    struct timespec sleep = {0, 1};
+    int c = 0;
+    while (SC.IS_SEARCHING) {
+        if (ms != -1) {
+            timespec_get(&ts, TIME_UTC);
+            unsigned long long diff = ts.tv_sec * 1000000000 + ts.tv_nsec;
+            if ((diff - SC.START_TIME) / 1000000 >= ms) {
+                SC.IS_SEARCHING = 0;
+                break;
+            }
+        }
 
-// handle uci "stop" command
-static void uci_stop(const Tok_Node* head) {
-    if (!SC.IS_SEARCHING)          return;
-    if (!head)                     return;
-    if (strcmp(head->tok, "stop")) return;
+        thrd_sleep(&sleep, NULL);
+        if (c++ >= 75) {
+            c = 0;
+            info_dump();
+        }
+    }
 
     stop_search();
-    SC.KILL_MONITORING = 1;
-    SC.IS_SEARCHING    = 0;
     
     // final info dump
     info_dump();
@@ -220,6 +211,29 @@ static void uci_stop(const Tok_Node* head) {
 	Search_Info si = query_info();
     if (si.pvc > 0) printf("bestmove %s\n", si.pv[0]);
     else            printf("bestmove 0000\n");
+}
+
+// handle uci "go" command
+static void uci_go(const Tok_Node* head) {
+    if (!head)                   return;
+    if (strcmp(head->tok, "go")) return;
+
+    int search_ms = -1;
+
+    Tok_Node* curr = head->next;
+    while (curr) {
+        curr = curr->next;
+    }
+
+    thrd_t thr;
+    if (thrd_create(&thr, (thrd_start_t)search, (void *)search_ms) != thrd_success)
+        return;
+    thrd_detach(thr);
+}
+
+// kills an active search
+static void kill_search(void) {
+    SC.IS_SEARCHING = 0;
 }
 
 // uci loop
@@ -259,7 +273,7 @@ static void uci(void) {
             uci_go(head);
         }
         else if (!strcmp(head->tok, "stop")) {
-            uci_stop(head);
+            kill_search();
         }
 
         free_tokens(head);
