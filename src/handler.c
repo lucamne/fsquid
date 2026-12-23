@@ -122,24 +122,28 @@ static void uci_position(const Tok_Node* head) {
     if (strcmp(head->tok, "position")) return;
     if (!head->next)                   return;
 
+    Tok_Node* curr = head->next;
+
     // try loading starting position
-    if (!strcmp(head->next->tok, "startpos")) {
+    if (!strcmp(curr->tok, "startpos")) {
         if (load_position(STARTFEN)) 
             return;
+        curr = curr->next;
     // try loading custom fen
-    } else if (!strcmp(head->next->tok, "fen")) {
-        if (!head->next->next || load_position(head->next->next->tok))
+    } else if (!strcmp(curr->tok, "fen")) {
+        curr = curr->next;
+        if (!curr || load_position(curr->tok))
             return;
+        curr = curr->next;
     } else {
         return;
     }
 
     // check for "moves" command
-    if (!head->next->next->next)                      return;
-    if (strcmp(head->next->next->next->tok, "moves")) return;
+    if (!curr || strcmp(curr->tok, "moves")) return;
 
     // try to apply moves to loaded position 
-    Tok_Node* curr = head->next->next->next->next;
+    curr = curr->next;
     while (curr) {
         if (strlen(curr->tok) > 5)    return;
         if (man_make_move(curr->tok)) return;
