@@ -200,13 +200,13 @@ static int perft_test(int v)
 	return -1;
 }
 
-int main(int argc, char **argv)
+int _main(int argc, char **argv)
 {
 	init_engine();
 	// hash_test();
-	perft_test(0);
+	// perft_test(0);
 	// search_to_depth_test(1);
-	search_nps_test(1);
+	// search_nps_test(1);
 
 
 	/*
@@ -221,6 +221,41 @@ int main(int argc, char **argv)
 	   }
 
 	*/
+
+
+    // test move making
+    load_position("6k1/6p1/6Q1/8/3q4/1qq5/8/7K w - - 0 1");
+    while (1) {
+        char buff[1024];
+        draw_position(buff, 1024);
+        printf("%s\n", buff);
+
+        // search for 2 seconds
+        search_async();
+		struct timespec ts;
+		ts.tv_sec = 2;
+		ts.tv_nsec = 0;
+		thrd_sleep(&ts,NULL);
+        stop_search();
+        
+        // print search result
+        Search_Info si = query_info();
+        printf("depth %i score %i nodes %llu nps %i ", si.depth, si.score, si.nodes, (int)(si.nodes / ts.tv_sec));
+
+        printf("pv ");
+        for (int i = 0; i < si.pvc; i++)
+        {
+            printf("%s ", si.pv[i]);
+        }
+        printf("\n");
+
+        // get move input
+        AMove move;
+        if (!gets_s(move, 6)) continue;
+        man_make_move(move);
+    }
+
+
 	return 0;
 
 	// test game loop!!! yayyyyy
