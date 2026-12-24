@@ -4,7 +4,7 @@ setlocal ENABLEDELAYEDEXPANSION
 REM set sources and outputs
 set SOURCES=src\handler.c src\engine.c
 set INCLUDE=%INCLUDE% /Isrc
-set OUTPUT=bin\multisquid.exe
+set OUTPUT=bin\fsquid.exe
 
 REM release build
 if "%~1"=="-r" (
