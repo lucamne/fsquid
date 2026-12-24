@@ -5,15 +5,7 @@
  * Incorporates a transposition table, asp windows, iterative deepening,
  * and a quiet search.
  *======================================================================*/
-// max halfmoves before position is a draw
-#define MAX_HALFMOVES 100	           
 static const int INF = 999999;
-
-// records position history for draws by repetition checking
-typedef struct {
-	U64 positions[MAX_HALFMOVES];
-	int num_positions;
-} History;
 
 // recursively look for a position with no captures or promotions
 // return evaluation of the quiet position in centipawns
@@ -53,9 +45,6 @@ static int ab_nega(const Position* pos,
 		           History* hist) {
 	ASSERT(pv);
 	VALIDATE(pos);
-
-	// check for halt command
-	if (GLOBAL.HALT) return alpha;
 
 	GLOBAL.STATS.nodes++;
 
@@ -148,6 +137,9 @@ static int ab_nega(const Position* pos,
 		// reset history
 		hist->num_positions = hcount;
 
+        // check halt signal
+        if (GLOBAL.HALT) return alpha;
+
 		// check bounds, update pvline
 		if (score > alpha) {
 			best_move    = move_list + i;
@@ -189,25 +181,43 @@ static int ab_nega(const Position* pos,
 
 // launch an iteratively deepening alpha beta search of position to depth
 void iterative_ab_search(void) {
-	Position pos;
-	if (lock_position())   return;
-	pos = GLOBAL.pos;
-	if (unlock_position()) return;
-
 	const int ASP_WIN  = 30;
 	int d              = 1;
 	int alpha          = -INF;
 	int beta           = INF;
 
+    // get copy of current position
+    if (lock_position()) {
+        GLOBAL.SEARCHING = 0;
+        return;
+    }
+    Position pos = GLOBAL.pos;
+    if (unlock_position()) {
+        GLOBAL.SEARCHING = 0;
+        return;
+    }
+
+    // get copy of current history
+    if (lock_history()) {
+        GLOBAL.SEARCHING = 0;
+        return;
+    }
+    History hist = GLOBAL.hist;
+    if (unlock_history()) {
+        GLOBAL.SEARCHING = 0;
+        return;
+    }
+
+    // reset search stats (atomics)
 	GLOBAL.STATS.score = 0;
 	GLOBAL.STATS.nodes = 0;
 	GLOBAL.STATS.depth = d;
 
 	while (!GLOBAL.HALT) {
 		PV_Line pvline = {0};
-		History hist   = {0};
+		History h = hist;
 
-		int score = ab_nega(&GLOBAL.pos, d, alpha, beta, &pvline, &hist);
+		int score = ab_nega(&pos, d, alpha, beta, &pvline, &h);
 
 		// checkmate!
 		if (score == INF || score == -INF) {
@@ -224,15 +234,18 @@ void iterative_ab_search(void) {
 		} else if (score >= beta) {
 			beta += ASP_WIN;
 		} else {
-			// go to next depth
-			alpha = score - ASP_WIN;
-			beta  = score + ASP_WIN;
-
-			GLOBAL.STATS.depth = ++d;
 			GLOBAL.STATS.score = score;
 			lock_pv();
 			GLOBAL.STATS.pv = pvline;
 			unlock_pv();
+
+            // go to next depth if search is not over
+            if (!GLOBAL.HALT) {
+                GLOBAL.STATS.depth = ++d;
+                alpha = score - ASP_WIN;
+                beta  = score + ASP_WIN;
+            }
+
 		}
 	}
 	GLOBAL.SEARCHING = 0;
