@@ -2,7 +2,7 @@
 setlocal ENABLEDELAYEDEXPANSION
 
 REM set sources and outputs
-set SOURCES=src\handler.c src\engine.c
+set SOURCES=src\engine.c
 set INCLUDE=%INCLUDE% /Isrc
 set OUTPUT=bin\fsquid.exe
 

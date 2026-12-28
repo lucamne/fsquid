@@ -6,6 +6,28 @@
  * and a quiet search.
  *======================================================================*/
 static const int INF = 999999;
+static long long NODES = 0;
+
+typedef thrd_t Search_Handle;
+
+// search controls accessed by multiple threads
+struct {
+    atomic_char HALT;                  // when high, stop search asap
+} SEARCH_CONTROLS;
+
+// search parameters
+typedef struct {
+    Position pos;                      // position to search
+    History hist;                      // history of moves
+    TTable* tt;                        // shared transposition table
+} Search_Params;
+
+// principle search variation
+#define MAX_PV_LINE 50
+typedef struct {
+	int num_moves;
+	Move moves[MAX_PV_LINE];
+} PV_Line;
 
 // recursively look for a position with no captures or promotions
 // return evaluation of the quiet position in centipawns
@@ -42,11 +64,14 @@ static int ab_nega(const Position* pos,
 		           int alpha, 
 		           int beta, 
 		           PV_Line* pv,
-		           History* hist) {
+		           History* hist,
+                   TTable* ttable) {
 	ASSERT(pv);
+    ASSERT(hist);
+    ASSERT(ttable);
 	VALIDATE(pos);
 
-	GLOBAL.STATS.nodes++;
+	NODES++;
 
 	int legal_move_found  = 0;
 	const Move* best_move = NULL;
@@ -66,18 +91,18 @@ static int ab_nega(const Position* pos,
 	int move_count = 0;
 
 	// query tt table to update bounds, score, first move
-	const TT_Entry* tt = query_tt(pos->hash);
-	if (tt) {
+	const TT_Entry* tte = query_tt(ttable, pos->hash);
+	if (tte) {
 		// insert best move at front of list
 		// there will be a repeat move, but the cost should be low as the move could be
 		// in the tt table when it is encountered again
-		Move ttmove           = tt->best_move;
+		Move ttmove           = tte->best_move;
 		move_list[move_count] = ttmove;
 		move_count += !!ttmove;
 
-		if (tt->depth >= depth) {
-			TTNode_Type nt = tt->node_type;
-			int score      = tt->score;
+		if (tte->depth >= depth) {
+			TTNode_Type nt = tte->node_type;
+			int score      = tte->score;
 
 			// cut or improve alpha
 			switch (nt) {
@@ -132,13 +157,13 @@ static int ab_nega(const Position* pos,
 
 		// search next move
 		PV_Line line = {0};
-		int score = -ab_nega(&copy_pos, depth - 1, -beta, -alpha, &line, hist);
+		int score = -ab_nega(&copy_pos, depth - 1, -beta, -alpha, &line, hist, ttable);
 
 		// reset history
 		hist->num_positions = hcount;
 
         // check halt signal
-        if (GLOBAL.HALT) return alpha;
+        if (SEARCH_CONTROLS.HALT) return alpha;
 
 		// check bounds, update pvline
 		if (score > alpha) {
@@ -150,7 +175,7 @@ static int ab_nega(const Position* pos,
 		}
 		// beta cutoff
 		if (score >= beta) {
-			tt_add(pos->hash, CUT_NODE, depth, score, move_list[i]);
+			tt_add(ttable, pos->hash, CUT_NODE, depth, score, move_list[i]);
 			return score;
 		}
 	}
@@ -173,80 +198,91 @@ static int ab_nega(const Position* pos,
 		return 0;
 	}
 
-	if (best_move)  tt_add(pos->hash, PV_NODE, depth, alpha, *best_move);
-	else		    tt_add(pos->hash, ALL_NODE, depth, alpha, (Move)0);
+	if (best_move)  tt_add(ttable, pos->hash, PV_NODE, depth, alpha, *best_move);
+	else		    tt_add(ttable, pos->hash, ALL_NODE, depth, alpha, (Move)0);
 
 	return alpha;
 }
 
-// launch an iteratively deepening alpha beta search of position to depth
-void iterative_ab_search(void) {
+// launch an iteratively deepening alpha beta search of position
+// print search info to stdout
+void iterative_ab_search(const Search_Params* sp) {
+    NODES = 0;
+    long long start_ms = get_time_ms();
+
 	const int ASP_WIN  = 30;
 	int d              = 1;
 	int alpha          = -INF;
 	int beta           = INF;
 
-    // get copy of current position
-    if (lock_position()) {
-        GLOBAL.SEARCHING = 0;
-        return;
-    }
-    Position pos = GLOBAL.pos;
-    if (unlock_position()) {
-        GLOBAL.SEARCHING = 0;
-        return;
-    }
+    AMove bestmove = "0000";
 
-    // get copy of current history
-    if (lock_history()) {
-        GLOBAL.SEARCHING = 0;
-        return;
-    }
-    History hist = GLOBAL.hist;
-    if (unlock_history()) {
-        GLOBAL.SEARCHING = 0;
-        return;
-    }
-
-    // reset search stats (atomics)
-	GLOBAL.STATS.score = 0;
-	GLOBAL.STATS.nodes = 0;
-	GLOBAL.STATS.depth = d;
-
-	while (!GLOBAL.HALT) {
+	while (!SEARCH_CONTROLS.HALT) {
 		PV_Line pvline = {0};
-		History h = hist;
+		History h = sp->hist;
 
-		int score = ab_nega(&pos, d, alpha, beta, &pvline, &h);
+		int score = ab_nega(&sp->pos, d, alpha, beta, &pvline, &h, sp->tt);
+
+        long long elapsed_ms = get_time_ms() - start_ms;
+        if (!elapsed_ms) elapsed_ms = 1;
 
 		// checkmate!
 		if (score == INF || score == -INF) {
-			GLOBAL.STATS.score = score;
-			lock_pv();
-			GLOBAL.STATS.pv = pvline;
-			unlock_pv();
 			break;
 		}
 
-		// adjust asp window
+		// print info and adjust asp windows
 		if (score <= alpha) {
-			alpha -= ASP_WIN;
-		} else if (score >= beta) {
+            printf("info depth %i score upperbound %i\n", d, score);
+            alpha -= ASP_WIN;
+        }
+        else if (score >= beta) {
+            printf("info depth %i score lowerbound %i\n", d, score);
 			beta += ASP_WIN;
-		} else {
-			GLOBAL.STATS.score = score;
-			lock_pv();
-			GLOBAL.STATS.pv = pvline;
-			unlock_pv();
-
-            // go to next depth if search is not over
-            if (!GLOBAL.HALT) {
-                GLOBAL.STATS.depth = ++d;
-                alpha = score - ASP_WIN;
-                beta  = score + ASP_WIN;
+		}
+        else {
+            printf("info depth %i score cp %i nodes %lli time %lli nps %lli ", 
+                    d, score, NODES, elapsed_ms, NODES * MS_PER_SEC / elapsed_ms);
+            printf("pv ");
+            for (int i = 0; i < pvline.num_moves; i++) {
+                AMove am;
+                move_to_amove(am, pvline.moves[i]);
+                printf("%s ", am);
             }
+            printf("\n");
 
+            // store bestmove
+            if (pvline.num_moves) move_to_amove(bestmove, pvline.moves[0]);
+
+            alpha = score - ASP_WIN;
+            beta  = score + ASP_WIN;
+            d++;
 		}
 	}
-	GLOBAL.SEARCHING = 0;
+    printf("bestmove %s\n", bestmove);
+}
+
+// start a search
+// populate search handle, on failure the state of handle is undefined
+// out: 0=success,1=failure
+static int dispatch_search(Position pos, 
+                           History hist, 
+                           TTable* ttable, 
+                           Search_Handle* handle) {
+
+    Search_Params sp = {pos, hist, ttable};
+    SEARCH_CONTROLS.HALT = 0;
+
+    // start search thread
+    int o = thrd_create(handle, (thrd_start_t)iterative_ab_search, (void*)&sp);
+    if (o != thrd_success) return 1;
+
+    return 0;
+}
+
+// halt a search identified by handle
+// out:0=success,1=failure
+static int halt_search(Search_Handle handle) {
+    SEARCH_CONTROLS.HALT = 1;
+    return (thrd_join(handle, NULL) != thrd_success);
 }

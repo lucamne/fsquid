@@ -162,10 +162,10 @@ static int sq_to_file(int square) {
 	return SQUARE_TO_FILE[square];
 }
 
-// parse a fenstring into a position
-static int load_position_from_fen(Position* pos, const char* fen) {
+// load and return a position from given fenstring
+static int load_position(Position* pos, const char* fen) {
+    ASSERT(pos);
 	ASSERT(fen);
-	ASSERT(pos);
 
 	*pos           = (Position){0};
 	int string_pos = -1;
