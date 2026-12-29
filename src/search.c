@@ -8,14 +8,20 @@
 static const int INF = 999999;
 static long long NODES = 0;
 
-typedef thrd_t Search_Handle;
-
-// search controls accessed by multiple threads
+// external search controls used to direct the control plane
+// accessed only by "main()" and "search_control_plane()"
 struct {
-    atomic_char HALT;                  // when high, stop search asap
-} SEARCH_CONTROLS;
+    atomic_char BRAKE;                 // prevent search from running when on
+    atomic_char ERROR;                 // tell main thread there was an error
+} EXTERN_CONTROLS;
 
-// search parameters
+// internal search controls used to direct search threads
+// accessed only by "search_control_plane()" and search functions
+struct {
+    atomic_char HALT;                  // tell search thread to halt search
+} INTERN_CONTROLS;
+
+// search parameters to be passed to the control plane
 typedef struct {
     Position pos;                      // position to search
     History hist;                      // history of moves
@@ -163,7 +169,7 @@ static int ab_nega(const Position* pos,
 		hist->num_positions = hcount;
 
         // check halt signal
-        if (SEARCH_CONTROLS.HALT) return alpha;
+        if (INTERN_CONTROLS.HALT) return alpha;
 
 		// check bounds, update pvline
 		if (score > alpha) {
@@ -207,17 +213,20 @@ static int ab_nega(const Position* pos,
 // launch an iteratively deepening alpha beta search of position
 // print search info to stdout
 void iterative_ab_search(const Search_Params* sp) {
+
+    // search metrics
     NODES = 0;
     long long start_ms = get_time_ms();
+    PV_Line pv = {0};
+    int last_score = 0;
 
+    // alpha beta params
 	const int ASP_WIN  = 30;
 	int d              = 1;
 	int alpha          = -INF;
 	int beta           = INF;
 
-    AMove bestmove = "0000";
-
-	while (!SEARCH_CONTROLS.HALT) {
+	while (!INTERN_CONTROLS.HALT) {
 		PV_Line pvline = {0};
 		History h = sp->hist;
 
@@ -251,38 +260,70 @@ void iterative_ab_search(const Search_Params* sp) {
             }
             printf("\n");
 
-            // store bestmove
-            if (pvline.num_moves) move_to_amove(bestmove, pvline.moves[0]);
+            // store principle variation and score
+            pv = pvline;
+            last_score = score;
 
+            // update search window
             alpha = score - ASP_WIN;
             beta  = score + ASP_WIN;
             d++;
 		}
 	}
-    printf("bestmove %s\n", bestmove);
+
+    // final info dump
+    long long elapsed_ms = get_time_ms() - start_ms;
+    if (!elapsed_ms) elapsed_ms = 1;
+    printf("info depth %i score cp %i nodes %lli time %lli nps %lli ", 
+            d - 1, last_score, NODES, elapsed_ms, NODES * MS_PER_SEC / elapsed_ms);
+
+    printf("pv ");
+    for (int i = 0; i < pv.num_moves; i++) {
+        AMove am;
+        move_to_amove(am, pv.moves[i]);
+        printf("%s ", am);
+    }
+    printf("\n");
+
+    if (pv.num_moves) {
+        AMove am;
+        move_to_amove(am, pv.moves[0]);
+        printf("bestmove %s\n", am);
+    } else {
+        printf("bestmove 0000\n");
+    }
 }
 
-// start a search
-// populate search handle, on failure the state of handle is undefined
-// out: 0=success,1=failure
-static int dispatch_search(Position pos, 
-                           History hist, 
-                           TTable* ttable, 
-                           Search_Handle* handle) {
+// dispatch and control search threads
+// spawned by main() and should run for the duration of the program
+static void search_control_plane(void) {
+    // setup transposition table
+    TTable ttable;
+    if (init_tt(&ttable, 75000000)) {
+        EXTERN_CONTROLS.ERROR = 1;
+        return;
+    }
 
-    Search_Params sp = {pos, hist, ttable};
-    SEARCH_CONTROLS.HALT = 0;
+    while (1) {
+        // wait for main thread to release the brake
+        while (EXTERN_CONTROLS.BRAKE) thrd_yield();
 
-    // start search thread
-    int o = thrd_create(handle, (thrd_start_t)iterative_ab_search, (void*)&sp);
-    if (o != thrd_success) return 1;
+        // spawn search thread
+        INTERN_CONTROLS.HALT = 0;
 
-    return 0;
-}
+        lock_global_storage();
+        Search_Params sp = {GLOBAL_STORAGE.position, GLOBAL_STORAGE.history, &ttable};
+        unlock_global_storage();
 
-// halt a search identified by handle
-// out:0=success,1=failure
-static int halt_search(Search_Handle handle) {
-    SEARCH_CONTROLS.HALT = 1;
-    return (thrd_join(handle, NULL) != thrd_success);
+        thrd_t main_search_thrd;
+        int o = thrd_create(&main_search_thrd, (thrd_start_t)iterative_ab_search, (void*)&sp);
+        if (o != thrd_success) return;
+
+        // wait for main thread to engage the brake
+        while (!EXTERN_CONTROLS.BRAKE) thrd_yield();
+
+        // stop and wait for search to complete
+        INTERN_CONTROLS.HALT = 1;
+        thrd_join(main_search_thrd, NULL);
+    }
 }
