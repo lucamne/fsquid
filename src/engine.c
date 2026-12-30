@@ -78,7 +78,8 @@ typedef char AMove[6];             // move in long algebraic notation
 // records position history for draws by repetition checking
 #define MAX_HALFMOVES 100          // max halfmoves before positions is a draw
 typedef struct {
-	U64 positions[MAX_HALFMOVES];
+	U64 positions[MAX_HALFMOVES + 1]; // +1 because engine adds moves to history
+                                      // before checking halfmove draw limit
 	int num_positions;
 } History;
 
@@ -281,10 +282,22 @@ static void uci_position(const Tok_Node* head) {
             return;
         }
 
-        // if move succeeds update position and history
-        GLOBAL_STORAGE.history.positions[GLOBAL_STORAGE.history.num_positions++] 
-                                        = temp_pos.hash;
+        // if halfmoves is 0 reset history
+        // no repetitions can occur before this point
+        if (!temp_pos.halfmoves) 
+            GLOBAL_STORAGE.history.num_positions = 0;
+
+        // update position and history
         GLOBAL_STORAGE.position = temp_pos;
+
+        // if history is full stop storing moves
+        // this should be fine as the position is either a draw or checkmate
+        if (GLOBAL_STORAGE.history.num_positions < MAX_HALFMOVES){
+            GLOBAL_STORAGE.history.positions[GLOBAL_STORAGE.history.num_positions++] 
+                = temp_pos.hash;
+        }
+        ASSERT(GLOBAL_STORAGE.history.num_positions == temp_pos.halfmoves - 1);
+
         curr = curr->next;
     }
     unlock_global_storage();
@@ -359,20 +372,20 @@ static void uci_go(const Tok_Node* head) {
 
     if (side_to_move) {
         if (btime >= 0) {
-            search_time += btime / 20;
+            search_time += btime / 20 + 1;
             timed = 1;
         }
         else if (binc > 0) {
-            search_time += binc  / 20;
+            search_time += binc  / 20 + 1;
             timed = 1;
         }
     } else {
         if (wtime >= 0) {
-            search_time += wtime / 20;
+            search_time += wtime / 20 + 1;
             timed = 1;
         }
         else if (winc > 0) {
-            search_time += winc  / 20;
+            search_time += winc  / 20 + 1;
             timed = 1;
         }
     }
@@ -385,8 +398,12 @@ static void uci_go(const Tok_Node* head) {
         EXTERN_CONTROLS.TIMED    = 0;
     }
 
-    // release search brake
-    EXTERN_CONTROLS.BRAKE = 0;
+    // send go signal to control plane
+    // control plane will reset when received
+    EXTERN_CONTROLS.GO = 1;
+
+    // wait for control plane to turn off ready signal
+    while (EXTERN_CONTROLS.READY);
 }
 
 int main(int argc, char** argv) {
@@ -405,7 +422,9 @@ int main(int argc, char** argv) {
     GLOBAL_STORAGE.lock = 0;
 
     // init external search plane controls
-    EXTERN_CONTROLS.BRAKE    = 1;
+    EXTERN_CONTROLS.GO       = 0;
+    EXTERN_CONTROLS.STOP     = 0;
+    EXTERN_CONTROLS.READY    = 0;
     EXTERN_CONTROLS.STOPTIME = 0;
     EXTERN_CONTROLS.TIMED    = 0;
 
@@ -449,12 +468,21 @@ int main(int argc, char** argv) {
             printf("%s\n", buff);
         }
         else if (!strcmp(head->tok, "go")) {
-            if (EXTERN_CONTROLS.ERROR) break;
-            uci_go(head);
+            if (EXTERN_CONTROLS.READY) {
+                if (EXTERN_CONTROLS.ERROR) break;
+                uci_go(head);
+            } else {
+                printf("info string search already in progress\n");
+            }
         }
         else if (!strcmp(head->tok, "stop")) {
-            if (EXTERN_CONTROLS.ERROR) break;
-            EXTERN_CONTROLS.BRAKE = 1;
+            if (!EXTERN_CONTROLS.READY) {
+                if (EXTERN_CONTROLS.ERROR) break;
+
+                // send stop signal to control plane
+                // signal will be reset by control plane
+                EXTERN_CONTROLS.STOP = 1;
+            }
         }
 
         free_tokens(head);

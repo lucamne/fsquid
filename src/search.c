@@ -8,27 +8,28 @@
 static const int INF = 999999;
 static long long NODES = 0;
 
+// transposition table shared between all search threads
+// TODO will need locking mechanism once multiple threads are searching
+static TTable SHARED_TT;
+
 // external search controls used to direct the control plane
 // accessed only by "main()" and "search_control_plane()"
 struct {
-    atomic_char  BRAKE;                // prevent search from running when on
-    atomic_char  ERROR;                // tell main thread there was an error
-    atomic_char  TIMED;                // run a timed search
+    atomic_uchar GO;                   // signal start search
+    atomic_uchar STOP;                 // signal stop search
+    atomic_uchar READY;                // engine is ready to start searching
+    atomic_uchar ERROR;                // tell main thread there was an error
+    atomic_uchar TIMED;                // run a timed search
     atomic_llong STOPTIME;             // timed search duration
 } EXTERN_CONTROLS;
 
 // internal search controls used to direct search threads
 // accessed only by "search_control_plane()" and search functions
 struct {
-    atomic_char HALT;                  // tell search thread to halt search
+    atomic_uchar GO;                   // signal to start search
+    atomic_uchar STOP;                 // signal to stop search
+    atomic_uchar READY;                // thread is ready to start searching
 } INTERN_CONTROLS;
-
-// search parameters to be passed to the control plane
-typedef struct {
-    Position pos;                      // position to search
-    History hist;                      // history of moves
-    TTable* tt;                        // shared transposition table
-} Search_Params;
 
 // principle search variation
 #define MAX_PV_LINE 50
@@ -72,11 +73,9 @@ static int ab_nega(const Position* pos,
 		           int alpha, 
 		           int beta, 
 		           PV_Line* pv,
-		           History* hist,
-                   TTable* ttable) {
+		           History* hist) {
 	ASSERT(pv);
     ASSERT(hist);
-    ASSERT(ttable);
 	VALIDATE(pos);
 
 	NODES++;
@@ -99,7 +98,7 @@ static int ab_nega(const Position* pos,
 	int move_count = 0;
 
 	// query tt table to update bounds, score, first move
-	const TT_Entry* tte = query_tt(ttable, pos->hash);
+	const TT_Entry* tte = query_tt(&SHARED_TT, pos->hash);
 	if (tte) {
 		// insert best move at front of list
 		// there will be a repeat move, but the cost should be low as the move could be
@@ -165,13 +164,13 @@ static int ab_nega(const Position* pos,
 
 		// search next move
 		PV_Line line = {0};
-		int score = -ab_nega(&copy_pos, depth - 1, -beta, -alpha, &line, hist, ttable);
+		int score = -ab_nega(&copy_pos, depth - 1, -beta, -alpha, &line, hist);
 
 		// reset history
 		hist->num_positions = hcount;
 
         // check halt signal
-        if (INTERN_CONTROLS.HALT) return alpha;
+        if (INTERN_CONTROLS.STOP) return alpha;
 
 		// check bounds, update pvline
 		if (score > alpha) {
@@ -183,7 +182,7 @@ static int ab_nega(const Position* pos,
 		}
 		// beta cutoff
 		if (score >= beta) {
-			tt_add(ttable, pos->hash, CUT_NODE, depth, score, move_list[i]);
+			tt_add(&SHARED_TT, pos->hash, CUT_NODE, depth, score, move_list[i]);
 			return score;
 		}
 	}
@@ -206,98 +205,120 @@ static int ab_nega(const Position* pos,
 		return 0;
 	}
 
-	if (best_move)  tt_add(ttable, pos->hash, PV_NODE, depth, alpha, *best_move);
-	else		    tt_add(ttable, pos->hash, ALL_NODE, depth, alpha, (Move)0);
+	if (best_move)  tt_add(&SHARED_TT, pos->hash, PV_NODE, depth, alpha, *best_move);
+	else		    tt_add(&SHARED_TT, pos->hash, ALL_NODE, depth, alpha, (Move)0);
 
 	return alpha;
 }
 
 // launch an iteratively deepening alpha beta search of position
 // print search info to stdout
-void iterative_ab_search(const Search_Params* sp) {
+void iterative_ab_search(void) {
+    while (1) {
+        // send ready signal to control plane
+        INTERN_CONTROLS.READY = 1;
 
-    // search metrics
-    NODES = 0;
-    long long start_ms = get_time_ms();
-    PV_Line pv = {0};
-    int last_score = 0;
+        // wait for start signal
+        while (!INTERN_CONTROLS.GO) thrd_yield();
 
-    // alpha beta params
-	const int ASP_WIN  = 30;
-	int d              = 1;
-	int alpha          = -INF;
-	int beta           = INF;
+        // reset signals, control plane is waiting for ready to go low
+        INTERN_CONTROLS.GO    = 0;
+        INTERN_CONTROLS.STOP  = 0;
+        INTERN_CONTROLS.READY = 0;
 
-	while (!INTERN_CONTROLS.HALT) {
-		PV_Line pvline = {0};
-		History h = sp->hist;
+        // grab global data 
+        lock_global_storage();
+        Position pos = GLOBAL_STORAGE.position;
+        History hist = GLOBAL_STORAGE.history;
+        unlock_global_storage();
 
-		int score = ab_nega(&sp->pos, d, alpha, beta, &pvline, &h, sp->tt);
+        // search metrics
+        NODES = 0;
+        long long start_ms = get_time_ms();
+        PV_Line pv = {0};
+        int last_score = 0;
 
-        long long elapsed_ms = get_time_ms() - start_ms;
-        if (!elapsed_ms) elapsed_ms = 1;
+        // alpha beta params
+        const int ASP_WIN  = 30;
+        int d              = 1;
+        int alpha          = -INF;
+        int beta           = INF;
 
-		// checkmate!
-		if (score == INF || score == -INF) {
-            pv = pvline;
-			break;
-		}
+        while (!INTERN_CONTROLS.STOP) {
+            PV_Line pvline = {0};
+            History h = hist;
 
-		// print info and adjust asp windows
-		if (score <= alpha) {
-            if (d > 6)
-                printf("info depth %i score upperbound %i\n", d, score);
-            alpha -= ASP_WIN;
-        }
-        else if (score >= beta) {
-            if (d > 6)
-                printf("info depth %i score lowerbound %i\n", d, score);
-			beta += ASP_WIN;
-		}
-        else {
-            if (d > 6) {
-                printf("info depth %i score cp %i nodes %lli time %lli nps %lli ", 
-                        d, score, NODES, elapsed_ms, NODES * MS_PER_SEC / elapsed_ms);
-                printf("pv ");
-                for (int i = 0; i < pvline.num_moves; i++) {
-                    AMove am;
-                    move_to_amove(am, pvline.moves[i]);
-                    printf("%s ", am);
-                }
-                printf("\n");
+            int score = ab_nega(&pos, d, alpha, beta, &pvline, &h);
+
+            long long elapsed_ms = get_time_ms() - start_ms;
+            if (!elapsed_ms) elapsed_ms = 1;
+
+            // checkmate!
+            if (score == INF || score == -INF) {
+                pv = pvline;
+                break;
             }
 
-            // store principle variation and score
-            pv = pvline;
-            last_score = score;
+            // print info and adjust asp windows
+            if (score <= alpha) {
+                if (d > 6)
+                    printf("info depth %i score upperbound %i\n", d, score);
 
-            // update search window
-            alpha = score - ASP_WIN;
-            beta  = score + ASP_WIN;
-            d++;
-		}
-	}
+                alpha -= ASP_WIN;
+                if (last_score > score) last_score = score;
+            }
+            else if (score >= beta) {
+                if (d > 6)
+                    printf("info depth %i score lowerbound %i\n", d, score);
 
-    // final info dump
-    long long elapsed_ms = get_time_ms() - start_ms;
-    if (!elapsed_ms) elapsed_ms = 1;
-    printf("info depth %i score cp %i nodes %lli time %lli nps %lli ", 
-            d - 1, last_score, NODES, elapsed_ms, NODES * MS_PER_SEC / elapsed_ms);
+                beta += ASP_WIN;
+                if (last_score < score) last_score = score;
+            }
+            else {
+                if (d > 6) {
+                    printf("info depth %i score cp %i nodes %lli time %lli nps %lli ", 
+                            d, score, NODES, elapsed_ms, NODES * MS_PER_SEC / elapsed_ms);
+                    printf("pv ");
+                    for (int i = 0; i < pvline.num_moves; i++) {
+                        AMove am;
+                        move_to_amove(am, pvline.moves[i]);
+                        printf("%s ", am);
+                    }
+                    printf("\n");
+                }
 
-    printf("pv ");
-    for (int i = 0; i < pv.num_moves; i++) {
-        AMove am;
-        move_to_amove(am, pv.moves[i]);
-        printf("%s ", am);
-    }
-    printf("\n");
+                // store principle variation and score
+                pv = pvline;
+                last_score = score;
 
-    if (pv.num_moves) {
-        AMove am;
-        move_to_amove(am, pv.moves[0]);
-        printf("bestmove %s\n", am);
-    } else {
-        printf("bestmove 0000\n");
+                // update search window
+                alpha = score - ASP_WIN;
+                beta  = score + ASP_WIN;
+                d++;
+            }
+        }
+
+        // final info dump
+        long long elapsed_ms = get_time_ms() - start_ms;
+        if (!elapsed_ms) elapsed_ms = 1;
+        printf("info depth %i score cp %i nodes %lli time %lli nps %lli ", 
+                d - 1, last_score, NODES, elapsed_ms, NODES * MS_PER_SEC / elapsed_ms);
+
+        printf("pv ");
+        for (int i = 0; i < pv.num_moves; i++) {
+            AMove am;
+            move_to_amove(am, pv.moves[i]);
+            printf("%s ", am);
+        }
+        printf("\n");
+
+        if (pv.num_moves) {
+            AMove am;
+            move_to_amove(am, pv.moves[0]);
+            printf("bestmove %s\n", am);
+        } else {
+            printf("bestmove 0000\n");
+        }
     }
 }
 
@@ -305,34 +326,48 @@ void iterative_ab_search(const Search_Params* sp) {
 // spawned by main() and should run for the duration of the program
 static void search_control_plane(void) {
     // setup transposition table
-    TTable ttable;
-    if (init_tt(&ttable, 75000000)) {
+    if (init_tt(&SHARED_TT, 75000000)) {
         EXTERN_CONTROLS.ERROR = 1;
         return;
     }
 
-    struct timespec sleep_time = {0, 1};
+    // init internal controls
+    INTERN_CONTROLS.GO    = 0;
+    INTERN_CONTROLS.STOP  = 0;
+    INTERN_CONTROLS.READY = 0;
+
+    // start main search thread
+    thrd_t main_search_thrd;
+    int o = thrd_create(&main_search_thrd, (thrd_start_t)iterative_ab_search, NULL);
+    if (o != thrd_success) {
+        EXTERN_CONTROLS.ERROR = 1;
+        return;
+    }
 
     while (1) {
-        // wait for main thread to release the brake
-        while (EXTERN_CONTROLS.BRAKE) thrd_sleep(&sleep_time, NULL);
+        // signal engine ready 
+        EXTERN_CONTROLS.READY = 1;
 
-        // spawn search thread
-        INTERN_CONTROLS.HALT = 0;
+        // wait for start signal
+        while (!EXTERN_CONTROLS.GO) thrd_yield();
 
-        lock_global_storage();
-        Search_Params sp = {GLOBAL_STORAGE.position, GLOBAL_STORAGE.history, &ttable};
-        unlock_global_storage();
+        // reset signals
+        // main thread is waiting on ready to go low
+        EXTERN_CONTROLS.STOP  = 0;
+        EXTERN_CONTROLS.GO    = 0;
+        EXTERN_CONTROLS.READY = 0;
 
-        thrd_t main_search_thrd;
-        int o = thrd_create(&main_search_thrd, (thrd_start_t)iterative_ab_search, (void*)&sp);
-        if (o != thrd_success) return;
+        // wait for ready then send go signal 
+        // wait for ready signal to shut off
+        while (!INTERN_CONTROLS.READY);
+        INTERN_CONTROLS.GO = 1;
+        while (INTERN_CONTROLS.READY);
 
-        // wait for main thread to engage the brake
+        // wait for main thread to send stop signal or for time to expire
         long long ms = get_time_ms();
         long long samp_ms = ms;
         long long start_ms = ms;
-        while (!EXTERN_CONTROLS.BRAKE && 
+        while (!EXTERN_CONTROLS.STOP && 
                 (!EXTERN_CONTROLS.TIMED || ms < EXTERN_CONTROLS.STOPTIME)) {
 
             // periodically print some search info
@@ -345,15 +380,11 @@ static void search_control_plane(void) {
                         elapsed_ms, NODES, NODES * 1000 / elapsed_ms);
             }
 
-            thrd_sleep(&sleep_time, NULL);
+            thrd_yield();
             ms = get_time_ms();
         }
 
-        // self-apply brake;
-        EXTERN_CONTROLS.BRAKE = 1;
-
-        // stop and wait for search to complete
-        INTERN_CONTROLS.HALT = 1;
-        thrd_join(main_search_thrd, NULL);
+        // send stop signal, search thread will reset signal 
+        INTERN_CONTROLS.STOP = 1;
     }
 }
