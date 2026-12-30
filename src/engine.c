@@ -399,11 +399,8 @@ static void uci_go(const Tok_Node* head) {
     }
 
     // send go signal to control plane
-    // control plane will reset when received
-    EXTERN_CONTROLS.GO = 1;
-
-    // wait for control plane to turn off ready signal
-    while (EXTERN_CONTROLS.READY);
+    EXTERN_CONTROLS.READY = 0;
+    EXTERN_CONTROLS.BRAKE = 0;
 }
 
 int main(int argc, char** argv) {
@@ -422,8 +419,7 @@ int main(int argc, char** argv) {
     GLOBAL_STORAGE.lock = 0;
 
     // init external search plane controls
-    EXTERN_CONTROLS.GO       = 0;
-    EXTERN_CONTROLS.STOP     = 0;
+    EXTERN_CONTROLS.BRAKE    = 1;
     EXTERN_CONTROLS.READY    = 0;
     EXTERN_CONTROLS.STOPTIME = 0;
     EXTERN_CONTROLS.TIMED    = 0;
@@ -480,8 +476,12 @@ int main(int argc, char** argv) {
                 if (EXTERN_CONTROLS.ERROR) break;
 
                 // send stop signal to control plane
-                // signal will be reset by control plane
-                EXTERN_CONTROLS.STOP = 1;
+                EXTERN_CONTROLS.BRAKE = 1;
+
+                // wait for engine to stop
+                while (!EXTERN_CONTROLS.READY);
+            } else {
+                printf("info string no search in progress\n");
             }
         }
 

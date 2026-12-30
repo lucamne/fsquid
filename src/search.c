@@ -15,8 +15,7 @@ static TTable SHARED_TT;
 // external search controls used to direct the control plane
 // accessed only by "main()" and "search_control_plane()"
 struct {
-    atomic_uchar GO;                   // signal start search
-    atomic_uchar STOP;                 // signal stop search
+    atomic_uchar BRAKE;                // engage brake to stop/prevent search
     atomic_uchar READY;                // engine is ready to start searching
     atomic_uchar ERROR;                // tell main thread there was an error
     atomic_uchar TIMED;                // run a timed search
@@ -26,8 +25,7 @@ struct {
 // internal search controls used to direct search threads
 // accessed only by "search_control_plane()" and search functions
 struct {
-    atomic_uchar GO;                   // signal to start search
-    atomic_uchar STOP;                 // signal to stop search
+    atomic_uchar BRAKE;                // engage brake to stop/prevent search
     atomic_uchar READY;                // thread is ready to start searching
 } INTERN_CONTROLS;
 
@@ -170,7 +168,7 @@ static int ab_nega(const Position* pos,
 		hist->num_positions = hcount;
 
         // check halt signal
-        if (INTERN_CONTROLS.STOP) return alpha;
+        if (INTERN_CONTROLS.BRAKE) return alpha;
 
 		// check bounds, update pvline
 		if (score > alpha) {
@@ -216,15 +214,11 @@ static int ab_nega(const Position* pos,
 void iterative_ab_search(void) {
     while (1) {
         // send ready signal to control plane
+        INTERN_CONTROLS.BRAKE = 1;
         INTERN_CONTROLS.READY = 1;
 
-        // wait for start signal
-        while (!INTERN_CONTROLS.GO) thrd_yield();
-
-        // reset signals, control plane is waiting for ready to go low
-        INTERN_CONTROLS.GO    = 0;
-        INTERN_CONTROLS.STOP  = 0;
-        INTERN_CONTROLS.READY = 0;
+        // wait brake release
+        while (INTERN_CONTROLS.BRAKE) thrd_yield();
 
         // grab global data 
         lock_global_storage();
@@ -244,7 +238,7 @@ void iterative_ab_search(void) {
         int alpha          = -INF;
         int beta           = INF;
 
-        while (!INTERN_CONTROLS.STOP) {
+        while (!INTERN_CONTROLS.BRAKE) {
             PV_Line pvline = {0};
             History h = hist;
 
@@ -332,8 +326,7 @@ static void search_control_plane(void) {
     }
 
     // init internal controls
-    INTERN_CONTROLS.GO    = 0;
-    INTERN_CONTROLS.STOP  = 0;
+    INTERN_CONTROLS.BRAKE = 1;
     INTERN_CONTROLS.READY = 0;
 
     // start main search thread
@@ -345,29 +338,25 @@ static void search_control_plane(void) {
     }
 
     while (1) {
-        // signal engine ready 
+        // wait for internal thread to be ready
+        while (!INTERN_CONTROLS.READY);
+
+        // signal control plane ready 
+        EXTERN_CONTROLS.BRAKE = 1;
         EXTERN_CONTROLS.READY = 1;
 
-        // wait for start signal
-        while (!EXTERN_CONTROLS.GO) thrd_yield();
+        // wait for brake to release
+        while (EXTERN_CONTROLS.BRAKE) thrd_yield();
 
-        // reset signals
-        // main thread is waiting on ready to go low
-        EXTERN_CONTROLS.STOP  = 0;
-        EXTERN_CONTROLS.GO    = 0;
-        EXTERN_CONTROLS.READY = 0;
-
-        // wait for ready then send go signal 
-        // wait for ready signal to shut off
-        while (!INTERN_CONTROLS.READY);
-        INTERN_CONTROLS.GO = 1;
-        while (INTERN_CONTROLS.READY);
+        // release internal brake
+        INTERN_CONTROLS.READY = 0;
+        INTERN_CONTROLS.BRAKE = 0;
 
         // wait for main thread to send stop signal or for time to expire
         long long ms = get_time_ms();
         long long samp_ms = ms;
         long long start_ms = ms;
-        while (!EXTERN_CONTROLS.STOP && 
+        while (!EXTERN_CONTROLS.BRAKE && 
                 (!EXTERN_CONTROLS.TIMED || ms < EXTERN_CONTROLS.STOPTIME)) {
 
             // periodically print some search info
@@ -384,7 +373,7 @@ static void search_control_plane(void) {
             ms = get_time_ms();
         }
 
-        // send stop signal, search thread will reset signal 
-        INTERN_CONTROLS.STOP = 1;
+        // engage internal brake and wait for thread to stop
+        INTERN_CONTROLS.BRAKE = 1;
     }
 }
