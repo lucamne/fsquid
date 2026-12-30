@@ -61,6 +61,21 @@ typedef struct {
 	int need_safety_check;         // is king safety check required
 } Unpacked_Move;
 
+typedef U32 Move;                  // internal move encoding
+// bits   | data
+// ------------------------------
+// 0-5    = source square
+// 6-11	  = destination square
+// 12-15  = source piece type
+// 16     = is a capture
+// 17-20  = captured piece type
+// 21     = is a promotion
+// 22-25  = promotion piece type
+// 26-29  = castle type
+// 30     = need safety check
+
+typedef char AMove[6];             // move in long algebraic notation
+
 // used in ASSERT calls
 static int is_valid_castle_type(unsigned int castle_type) {
 	return castle_type == NO_CASTLE_TYPE || 
@@ -2059,6 +2074,7 @@ static int is_square_attacked(const Position* position, int square, int side) {
 }
 
 // Apply move to position
+// Position may be corrupted if move is not legal, make a copy first
 // Return 0 on move applied, 1 on move is not legal (king in check)
 NOINLINE static int make_move(Position* position, Move move) {
 	ASSERT(position);
@@ -2198,6 +2214,7 @@ static void move_to_amove(AMove am, Move m) {
 
 // make a move on demand to Position p
 // input a null-terminated AMove
+// position may be corrupted if move is not legal, make a copy first
 // 
 // return 0 if the move is succesfully applied
 // return 1 if the move failed for any reason

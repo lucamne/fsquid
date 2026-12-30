@@ -162,12 +162,14 @@ static int sq_to_file(int square) {
 	return SQUARE_TO_FILE[square];
 }
 
-// parse a fenstring into a position
-static int load_position_from_fen(Position* pos, const char* fen) {
+// load a position from given fenstring
+// position will be unchanged if fen is ill-formatted
+// out: 0=success, 1=failure
+static int load_position(Position* position, const char* fen) {
+    ASSERT(position);
 	ASSERT(fen);
-	ASSERT(pos);
 
-	*pos           = (Position){0};
+	Position pos   = {0};
 	int string_pos = -1;
 	int rank       = 7;
 	int file       = 0;
@@ -212,17 +214,17 @@ static int load_position_from_fen(Position* pos, const char* fen) {
 		ASSERT(sq >= 0 && sq <= 63);
 		ASSERT(pt >= WP && pt <= BK);
 
-		update_psq_add(pos, pt, sq);
-		set_bit(pos->piece_boards + pt, sq);
-		hash_piece(pos, pt, sq);
+		update_psq_add(&pos, pt, sq);
+		set_bit(pos.piece_boards + pt, sq);
+		hash_piece(&pos, pt, sq);
 		file++;
 	}
 
 	// set side to move
 	char c = fen[++string_pos];
 	switch (c) {
-		case 'w': pos->side_to_move = WHITE; break;
-		case 'b': pos->side_to_move = BLACK; break;
+		case 'w': pos.side_to_move = WHITE; break;
+		case 'b': pos.side_to_move = BLACK; break;
 		default : return 1;
 	}
 
@@ -231,10 +233,10 @@ static int load_position_from_fen(Position* pos, const char* fen) {
 	c = fen[++string_pos];
 	while (c != ' ') {
 		switch (c) {
-			case 'K': set_wk_castle(pos); break;
-			case 'Q': set_wq_castle(pos); break;
-			case 'k': set_bk_castle(pos); break;
-			case 'q': set_bq_castle(pos); break;
+			case 'K': set_wk_castle(&pos); break;
+			case 'Q': set_wq_castle(&pos); break;
+			case 'k': set_bk_castle(&pos); break;
+			case 'q': set_bq_castle(&pos); break;
 			case '-': break;
 			default : return 1;
 		}
@@ -250,10 +252,10 @@ static int load_position_from_fen(Position* pos, const char* fen) {
 		if (c < '1' || c > '8') return 1;
 		rank = c - '1';
 
-		pos->ep_act = 1;
-		pos->ep_sqr = (unsigned char)rf_to_sq(rank, file);
+		pos.ep_act = 1;
+		pos.ep_sqr = (unsigned char)rf_to_sq(rank, file);
 	} else if (c == '-') {
-		pos->ep_act = 0;
+		pos.ep_act = 0;
 	} else {
 		return 1;
 	}
@@ -272,7 +274,7 @@ static int load_position_from_fen(Position* pos, const char* fen) {
 		for(int i = 0; i < num_len - 1; i++) mult *= 10;
 		halfmove_sum += mult * (fen[string_pos++] - '0');
 	}
-	pos->halfmoves = (unsigned char)halfmove_sum;
+	pos.halfmoves = (unsigned char)halfmove_sum;
 
 	// get fullmove clock
 	if (c != ' ') return 1;
@@ -290,26 +292,29 @@ static int load_position_from_fen(Position* pos, const char* fen) {
 		for(int i = 0; i < num_len - 1; i++) mult *= 10;
 		fullmove_sum += mult * (fen[string_pos++] - '0');
 	}
-	pos->fullmoves = fullmove_sum;
+	pos.fullmoves = fullmove_sum;
 
 	// init color_boards
 	Bitboard white_pieces = 0u;
 	Bitboard black_pieces = 0u;
 	Piece_Type pt;
 	for (pt = WP; pt < BP; pt++) {
-		white_pieces |= pos->piece_boards[pt];
+		white_pieces |= pos.piece_boards[pt];
 	}
 	for (pt = BP; pt <= BK; pt++) {
-		black_pieces |= pos->piece_boards[pt];
+		black_pieces |= pos.piece_boards[pt];
 	}
 
 	// init extra bitboards
-	pos->color_boards[WHITE] = white_pieces;
-	pos->color_boards[BLACK] = black_pieces;
-	pos->occupied_board      = white_pieces | black_pieces;
-	hash_state(pos);
+	pos.color_boards[WHITE] = white_pieces;
+	pos.color_boards[BLACK] = black_pieces;
+	pos.occupied_board      = white_pieces | black_pieces;
+	hash_state(&pos);
 
-	VALIDATE(pos);
+    // copy to input position
+    *position = pos;
+
+	VALIDATE(position);
 	return 0;
 }
 

@@ -2,9 +2,9 @@
 setlocal ENABLEDELAYEDEXPANSION
 
 REM set sources and outputs
-set SOURCES=src\handler.c src\engine.c
+set SOURCES=src\engine.c
 set INCLUDE=%INCLUDE% /Isrc
-set OUTPUT=bin\multisquid.exe
+set OUTPUT=bin\fsquid.exe
 
 REM release build
 if "%~1"=="-r" (
@@ -22,7 +22,7 @@ if "%~1"=="-p" (
 
 REM set flags
 set CFLAGS=/nologo /W4 /GL /DWINDOWS /std:c17 /experimental:c11atomics
-set CFLAGS=%CFLAGS% /DVERSION=\"FSquid-0.1\" /DAUTHOR=\"Luca\"
+set CFLAGS=%CFLAGS% /DVERSION=\"FSquid-0.2\" /DAUTHOR=\"Luca\"
 
 if "%RELEASE%"=="1" (
     set CFLAGS=%CFLAGS% /O2 /DNDEBUG
