@@ -253,7 +253,8 @@ void iterative_ab_search(void) {
                 break;
             }
 
-            // print info and adjust asp windows
+            // print info, adjust asp windows, store score and principle variation
+            // info is only printed past depth 5 to reduce traffic
             if (score <= alpha) {
                 if (d > 6)
                     printf("info depth %i score upperbound %i\n", d, score);
@@ -261,6 +262,7 @@ void iterative_ab_search(void) {
                 alpha -= ASP_WIN;
                 if (last_score > score) last_score = score;
             }
+
             else if (score >= beta) {
                 if (d > 6)
                     printf("info depth %i score lowerbound %i\n", d, score);
@@ -268,6 +270,7 @@ void iterative_ab_search(void) {
                 beta += ASP_WIN;
                 if (last_score < score) last_score = score;
             }
+
             else {
                 if (d > 6) {
                     printf("info depth %i score cp %i nodes %lli time %lli nps %lli ", 
@@ -319,6 +322,7 @@ void iterative_ab_search(void) {
 // dispatch and control search threads
 // spawned by main() and should run for the duration of the program
 static void search_control_plane(void) {
+
     // setup transposition table
     if (init_tt(&SHARED_TT, 75000000)) {
         EXTERN_CONTROLS.ERROR = 1;
@@ -345,7 +349,7 @@ static void search_control_plane(void) {
         EXTERN_CONTROLS.BRAKE = 1;
         EXTERN_CONTROLS.READY = 1;
 
-        // wait for brake to release
+        // wait for control plane brake to release
         while (EXTERN_CONTROLS.BRAKE) thrd_yield();
 
         // release internal brake
@@ -373,7 +377,7 @@ static void search_control_plane(void) {
             ms = get_time_ms();
         }
 
-        // engage internal brake and wait for thread to stop
+        // engage internal brake 
         INTERN_CONTROLS.BRAKE = 1;
     }
 }

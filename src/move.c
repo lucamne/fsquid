@@ -61,6 +61,21 @@ typedef struct {
 	int need_safety_check;         // is king safety check required
 } Unpacked_Move;
 
+typedef U32 Move;                  // internal move encoding
+// bits   | data
+// ------------------------------
+// 0-5    = source square
+// 6-11	  = destination square
+// 12-15  = source piece type
+// 16     = is a capture
+// 17-20  = captured piece type
+// 21     = is a promotion
+// 22-25  = promotion piece type
+// 26-29  = castle type
+// 30     = need safety check
+
+typedef char AMove[6];             // move in long algebraic notation
+
 // used in ASSERT calls
 static int is_valid_castle_type(unsigned int castle_type) {
 	return castle_type == NO_CASTLE_TYPE || 
