@@ -259,6 +259,7 @@ static void uci_position(const Tok_Node* head) {
 
     // update position
     GLOBAL_STORAGE.position = temp_pos;
+    GLOBAL_STORAGE.history.num_positions = 0;
 
     // check for "moves" command
     if (!curr || strcmp(curr->tok, "moves")) {
@@ -289,7 +290,110 @@ static void uci_position(const Tok_Node* head) {
     unlock_global_storage();
 }
 
+// convert null-terminated string to positive int
+// converts until first non-number
+// return -1 on failure
+static int str_to_int(const char* str) {
+	int num_len = 0;
+	char c = str[num_len];
+	if (c < '0' || c > '9') return -1;
+
+	// find length of halfmove ascii number
+	while (c >= '0' && c <= '9') c = str[++num_len];
+
+	int sum  = 0;
+    int mult = 1;
+	for (;num_len > 0; num_len--) {
+        sum  += mult * (str[num_len - 1] - '0');
+        mult *= 10;
+	}
+
+    return sum;
+}
+
+static void uci_go(const Tok_Node* head) {
+    if (!head) return;
+
+    int wtime = -1;
+    int btime = -1;
+    int winc  = -1;
+    int binc  = -1;
+
+    head = head->next;
+    while (head) {
+        if (!strcmp(head->tok, "infinite")) {
+            break;
+        }
+        else if (!strcmp(head->tok, "wtime")) {
+            head = head->next;
+            if (!head) break;
+            wtime = str_to_int(head->tok);
+        }
+        else if (!strcmp(head->tok, "btime")) {
+            head = head->next;
+            if (!head) break;
+            btime = str_to_int(head->tok);
+        }
+        else if (!strcmp(head->tok, "winc")) {
+            head = head->next;
+            if (!head) break;
+            winc = str_to_int(head->tok);
+        }
+        else if (!strcmp(head->tok, "binc")) {
+            head = head->next;
+            if (!head) break;
+            binc = str_to_int(head->tok);
+        }
+
+        head = head->next;
+    }
+
+
+    // time management strategy
+    int search_time = 0;
+    int timed = 0;
+
+    lock_global_storage();
+    int side_to_move = GLOBAL_STORAGE.position.side_to_move;
+    unlock_global_storage();
+
+    if (side_to_move) {
+        if (btime >= 0) {
+            search_time += btime / 20;
+            timed = 1;
+        }
+        else if (binc > 0) {
+            search_time += binc  / 20;
+            timed = 1;
+        }
+    } else {
+        if (wtime >= 0) {
+            search_time += wtime / 20;
+            timed = 1;
+        }
+        else if (winc > 0) {
+            search_time += winc  / 20;
+            timed = 1;
+        }
+    }
+
+    // optionally set search time
+    if (timed) {
+        EXTERN_CONTROLS.STOPTIME = get_time_ms() + search_time;
+        EXTERN_CONTROLS.TIMED    = 1;
+    } else {
+        EXTERN_CONTROLS.TIMED    = 0;
+    }
+
+    // release search brake
+    EXTERN_CONTROLS.BRAKE = 0;
+}
+
 int main(int argc, char** argv) {
+    // uci gui may need unbuffered output
+    // TODO remove
+    setvbuf(stdout, NULL, _IONBF, 1);
+
     // initialize runtime "constants"
     init_targets();
     init_psq();
@@ -301,7 +405,9 @@ int main(int argc, char** argv) {
     GLOBAL_STORAGE.lock = 0;
 
     // init external search plane controls
-    EXTERN_CONTROLS.BRAKE  = 1;
+    EXTERN_CONTROLS.BRAKE    = 1;
+    EXTERN_CONTROLS.STOPTIME = 0;
+    EXTERN_CONTROLS.TIMED    = 0;
 
     // start search control plane
     thrd_t search_control_thrd;
@@ -344,7 +450,7 @@ int main(int argc, char** argv) {
         }
         else if (!strcmp(head->tok, "go")) {
             if (EXTERN_CONTROLS.ERROR) break;
-            EXTERN_CONTROLS.BRAKE = 0;
+            uci_go(head);
         }
         else if (!strcmp(head->tok, "stop")) {
             if (EXTERN_CONTROLS.ERROR) break;

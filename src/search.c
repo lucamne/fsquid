@@ -11,8 +11,10 @@ static long long NODES = 0;
 // external search controls used to direct the control plane
 // accessed only by "main()" and "search_control_plane()"
 struct {
-    atomic_char BRAKE;                 // prevent search from running when on
-    atomic_char ERROR;                 // tell main thread there was an error
+    atomic_char  BRAKE;                // prevent search from running when on
+    atomic_char  ERROR;                // tell main thread there was an error
+    atomic_char  TIMED;                // run a timed search
+    atomic_llong STOPTIME;             // timed search duration
 } EXTERN_CONTROLS;
 
 // internal search controls used to direct search threads
@@ -237,28 +239,33 @@ void iterative_ab_search(const Search_Params* sp) {
 
 		// checkmate!
 		if (score == INF || score == -INF) {
+            pv = pvline;
 			break;
 		}
 
 		// print info and adjust asp windows
 		if (score <= alpha) {
-            printf("info depth %i score upperbound %i\n", d, score);
+            if (d > 6)
+                printf("info depth %i score upperbound %i\n", d, score);
             alpha -= ASP_WIN;
         }
         else if (score >= beta) {
-            printf("info depth %i score lowerbound %i\n", d, score);
+            if (d > 6)
+                printf("info depth %i score lowerbound %i\n", d, score);
 			beta += ASP_WIN;
 		}
         else {
-            printf("info depth %i score cp %i nodes %lli time %lli nps %lli ", 
-                    d, score, NODES, elapsed_ms, NODES * MS_PER_SEC / elapsed_ms);
-            printf("pv ");
-            for (int i = 0; i < pvline.num_moves; i++) {
-                AMove am;
-                move_to_amove(am, pvline.moves[i]);
-                printf("%s ", am);
+            if (d > 6) {
+                printf("info depth %i score cp %i nodes %lli time %lli nps %lli ", 
+                        d, score, NODES, elapsed_ms, NODES * MS_PER_SEC / elapsed_ms);
+                printf("pv ");
+                for (int i = 0; i < pvline.num_moves; i++) {
+                    AMove am;
+                    move_to_amove(am, pvline.moves[i]);
+                    printf("%s ", am);
+                }
+                printf("\n");
             }
-            printf("\n");
 
             // store principle variation and score
             pv = pvline;
@@ -304,9 +311,11 @@ static void search_control_plane(void) {
         return;
     }
 
+    struct timespec sleep_time = {0, 1};
+
     while (1) {
         // wait for main thread to release the brake
-        while (EXTERN_CONTROLS.BRAKE) thrd_yield();
+        while (EXTERN_CONTROLS.BRAKE) thrd_sleep(&sleep_time, NULL);
 
         // spawn search thread
         INTERN_CONTROLS.HALT = 0;
@@ -320,7 +329,28 @@ static void search_control_plane(void) {
         if (o != thrd_success) return;
 
         // wait for main thread to engage the brake
-        while (!EXTERN_CONTROLS.BRAKE) thrd_yield();
+        long long ms = get_time_ms();
+        long long samp_ms = ms;
+        long long start_ms = ms;
+        while (!EXTERN_CONTROLS.BRAKE && 
+                (!EXTERN_CONTROLS.TIMED || ms < EXTERN_CONTROLS.STOPTIME)) {
+
+            // periodically print some search info
+            if (ms - samp_ms >= 1000) {
+                samp_ms = ms;
+                long long elapsed_ms = ms - start_ms;
+                if (!elapsed_ms) elapsed_ms = 1;
+
+                printf( "info time %lli nodes %lli nps %lli\n", 
+                        elapsed_ms, NODES, NODES * 1000 / elapsed_ms);
+            }
+
+            thrd_sleep(&sleep_time, NULL);
+            ms = get_time_ms();
+        }
+
+        // self-apply brake;
+        EXTERN_CONTROLS.BRAKE = 1;
 
         // stop and wait for search to complete
         INTERN_CONTROLS.HALT = 1;
