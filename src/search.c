@@ -212,11 +212,10 @@ static int ab_nega(const Position* pos,
 // launch an iteratively deepening alpha beta search of position
 // print search info to stdout
 void iterative_ab_search(void) {
-    while (1) {
-        // send ready signal to control plane
-        INTERN_CONTROLS.BRAKE = 1;
-        INTERN_CONTROLS.READY = 1;
+    INTERN_CONTROLS.BRAKE = 1;
+    INTERN_CONTROLS.READY = 1;
 
+    while (1) {
         // wait brake release
         while (INTERN_CONTROLS.BRAKE) thrd_yield();
 
@@ -309,6 +308,11 @@ void iterative_ab_search(void) {
         }
         printf("\n");
 
+        // send ready signal to control plane
+        // send before "bestmove" so gui doesnt try too early
+        INTERN_CONTROLS.BRAKE = 1;
+        INTERN_CONTROLS.READY = 1;
+
         if (pv.num_moves) {
             AMove am;
             move_to_amove(am, pv.moves[0]);
@@ -360,7 +364,7 @@ static void search_control_plane(void) {
         long long ms = get_time_ms();
         long long samp_ms = ms;
         long long start_ms = ms;
-        while (!EXTERN_CONTROLS.BRAKE && 
+        while (!EXTERN_CONTROLS.BRAKE && !INTERN_CONTROLS.READY &&
                 (!EXTERN_CONTROLS.TIMED || ms < EXTERN_CONTROLS.STOPTIME)) {
 
             // periodically print some search info
