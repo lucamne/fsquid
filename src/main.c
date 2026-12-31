@@ -181,21 +181,23 @@ static void uci_position(const Tok_Node* head) {
             return;
         }
 
+        // update history with last move
         // if halfmoves is 0 reset history
         // no repetitions can occur before this point
-        if (!temp_pos.halfmoves) 
+        if (!temp_pos.halfmoves) {
             GLOBAL_STORAGE.history.num_positions = 0;
-
-        // update position and history
-        GLOBAL_STORAGE.position = temp_pos;
-
+        } 
         // if history is full stop storing moves
         // this should be fine as the position is either a draw or checkmate
-        if (GLOBAL_STORAGE.history.num_positions < MAX_HALFMOVES){
+        else if (GLOBAL_STORAGE.history.num_positions < MAX_HALFMOVES){
             GLOBAL_STORAGE.history.positions[GLOBAL_STORAGE.history.num_positions++] 
-                = temp_pos.hash;
+                = GLOBAL_STORAGE.position.hash;
+
+            ASSERT(GLOBAL_STORAGE.history.num_positions == temp_pos.halfmoves);
         }
-        ASSERT(GLOBAL_STORAGE.history.num_positions == temp_pos.halfmoves - 1);
+
+        // update position
+        GLOBAL_STORAGE.position = temp_pos;
 
         curr = curr->next;
     }
